@@ -14,6 +14,45 @@ export const planradarBlockMessage = (items) =>
     .map((i) => `${i.project} — ${i.count} шт.`)
     .join(', ')}.`;
 
+// ---- Выгрузка своих просроченных замечаний в Excel (кнопка в предупреждении) ----
+// Бэкенд сам определяет, чьи объекты выгружать, по Firebase-токену, поэтому
+// запросы идут с Authorization, а email параметром не передаётся.
+async function overdueRequest(path, options = {}) {
+  const user = getAuth().currentUser;
+  if (!user) throw new Error('Не авторизован');
+  const res = await fetch(`${API_URL}/api/planradar/my-overdue${path}`, {
+    ...options,
+    headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || `Ошибка сервера (HTTP ${res.status})`);
+  }
+  return res;
+}
+
+// Задача: { id, status: queued|running|done|error, count, progress, errors, error, filename, hasFile }.
+export async function startOverdueExport() {
+  return (await overdueRequest('/export', { method: 'POST' })).json();
+}
+
+export async function fetchOverdueExport(id) {
+  return (await overdueRequest(`/export/${encodeURIComponent(id)}`)).json();
+}
+
+// Готовый файл отдаётся с токеном, поэтому не ссылкой, а через blob.
+export async function downloadOverdueExport(id, filename) {
+  const blob = await (await overdueRequest(`/export/${encodeURIComponent(id)}/file`)).blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename || 'planradar_overdue.xlsx';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
 export async function fetchPlanradarBlock() {
   const email = getAuth().currentUser?.email;
   if (!email) return { blocked: false, items: [] };

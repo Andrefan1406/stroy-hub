@@ -91,6 +91,8 @@ app.use('/api/gpr-report', gprReportCheckRouter);
 app.use('/api/admin/planradar', require('./planradarExport').router);
 app.use('/api/admin/planradar', planradarAdminRouter);
 app.use('/api/planradar', planradarCheckRouter);
+// Выгрузка своих просроченных замечаний (кнопка в предупреждении о блокировке) — любой вошедший, данные только его
+app.use('/api/planradar/my-overdue', require('./planradarMyOverdue').router);
 app.use('/api/admin/blocked-users/manual', manualBlockAdminRouter);
 app.use('/api/admin/blocked-users', blockedUsersAdminRouter);
 app.use('/api/manual-block', manualBlockCheckRouter);

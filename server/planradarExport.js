@@ -24,7 +24,7 @@ const { requireEmails, ADMIN_EMAIL } = require('./adminAuth');
 
 // Кроме админа выгрузка открыта сотруднику технадзора (см. src/restrictedAccess.js: у него доступна только эта страница).
 const EXPORT_USERS = [ADMIN_EMAIL, 'rabdrakhmanov@kazmintech.com'];
-const { loadProjects, attr, API_BASE } = require('./planradar');
+const { loadProjects, attr, API_BASE, OPEN_STATUSES } = require('./planradar');
 const { addTitleSheet, addSummarySheet, describePeriod } = require('./planradarReportSheets');
 
 const TIMEZONE = 'Asia/Almaty';
@@ -100,11 +100,18 @@ const customerId = () => process.env.PLANRADAR_CUSTOMER_ID || '1518857';
 // Все замечания объекта (любые статусы), постранично. Заодно — названия полей
 // форм (в ответе приходят типы замечаний): нужны, чтобы отличить поле
 // «Фотоподтверждение устранения» от других.
-async function fetchAllTickets(projectId) {
+// openOnly — только незакрытые (открыто, в работе, устранено, на проверке): так
+// быстрее и меньше данных, когда нужны только просроченные.
+async function fetchAllTickets(projectId, { openOnly = false } = {}) {
   const tickets = [];
   const fieldNames = new Map(); // id поля → название
   for (let page = 1; ; page++) {
-    const body = await apiGet(`/v2/${customerId()}/projects/${projectId}/tickets?page=${page}&pagesize=${PAGESIZE}`);
+    const params = new URLSearchParams({ page: String(page), pagesize: String(PAGESIZE) });
+    if (openOnly) {
+      params.append('filter[status_id][][predicate]', 'in');
+      for (const s of OPEN_STATUSES) params.append('filter[status_id][][value][]', s);
+    }
+    const body = await apiGet(`/v2/${customerId()}/projects/${projectId}/tickets?${params}`);
     const batch = body.data || [];
     tickets.push(...batch);
     for (const inc of body.included || []) {
@@ -260,6 +267,7 @@ function ticketRow(ticket, projectName, refs, fieldNames) {
     afterCount: 0,
     photosBefore: [],
     photosAfter: [],
+    photos: [], // единый список для выгрузки «мои просроченные» (planradarMyOverdue.js)
   };
 }
 
@@ -562,4 +570,7 @@ router.get('/exports/:id/file', (req, res) => {
   res.send(job.buffer);
 });
 
-module.exports = { descriptionOf, router, startExport, imageInfo, classifyPhoto, MAX_INLINE_PHOTOS, getJob, filterByPeriod, almatyDate, deadlineOf, ticketRow, buildWorkbook, STATUS_NAMES };
+module.exports = {
+  descriptionOf, router, startExport, imageInfo, classifyPhoto, MAX_INLINE_PHOTOS, getJob, filterByPeriod, almatyDate, deadlineOf, ticketRow, buildWorkbook, STATUS_NAMES,
+  fetchAllTickets, fetchRefs, fetchTicketPhotos, downloadPhoto,
+};

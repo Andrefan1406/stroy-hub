@@ -7,6 +7,7 @@ import { fetchPlanradarBlock, planradarBlockMessage } from './planradarGate';
 import { ridesApiFetch } from './rides/api';
 import { DRILLING_NO_SUBMIT_ROLES, NON_RIDE_ROLES, ROLE_HOME_PATH } from './rides/constants';
 import { fetchManualBlock, manualBlockMessage } from './manualBlockGate';
+import PlanradarOverdueDownload from './components/PlanradarOverdueDownload';
 import {
   TbAlertTriangle, TbBolt, TbCar, TbChartBar, TbChevronRight, TbCrane, TbFileSpreadsheet, TbFlask,
   TbLayoutGrid, TbLoader2, TbLock, TbRulerMeasure, TbSparkles, TbTool, TbTruck, TbUsers, TbWall,
@@ -184,6 +185,7 @@ const HomePage = () => {
     planradarBlocked && {
       key: 'planradar',
       text: planradarBlockMessage(planradarItems).replace(/^Подача заявок недоступна:\s*/, ''),
+      extra: <PlanradarOverdueDownload className={styles.noticeButton} statusClassName={styles.noticeStatus} />,
     },
   ].filter(Boolean);
 
@@ -216,7 +218,7 @@ const HomePage = () => {
             Заявки на технику и бетон пока закрыты
           </p>
           <ul className={blockReasons.length > 1 ? styles.noticeList : styles.noticeListSingle}>
-            {blockReasons.map(({ key, text, action }) => (
+            {blockReasons.map(({ key, text, action, extra }) => (
               <li key={key} className={styles.noticeItem}>
                 <span>{text}</span>
                 {action && (
@@ -225,6 +227,7 @@ const HomePage = () => {
                     <TbChevronRight aria-hidden="true" />
                   </Link>
                 )}
+                {extra}
               </li>
             ))}
           </ul>

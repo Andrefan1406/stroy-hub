@@ -240,6 +240,6 @@ function startPlanradarSync() {
 module.exports = {
   checkRouter, adminRouter, startPlanradarSync, refreshOverdue, overdueForEmail,
   isBlockEnabled, setBlockEnabled, listBlockedUsers,
-  loadProjects, attr, API_BASE,
+  loadProjects, attr, API_BASE, OPEN_STATUSES,
   countOverdue, ticketDeadline, daysBefore, todayAlmaty, OVERDUE_DAYS,
 };

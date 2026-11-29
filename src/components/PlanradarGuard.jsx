@@ -9,6 +9,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { getAuth } from 'firebase/auth';
 import { fetchPlanradarBlock, planradarBlockMessage } from '../planradarGate';
+import PlanradarOverdueDownload from './PlanradarOverdueDownload';
 
 const PlanradarGuard = ({ children }) => {
   const navigate = useNavigate();
@@ -54,6 +55,9 @@ const PlanradarGuard = ({ children }) => {
       <div style={styles.wrap}>
         <div style={styles.box}>
           <p style={{ margin: 0 }}>{planradarBlockMessage(items)}</p>
+          <div style={styles.download}>
+            <PlanradarOverdueDownload style={styles.downloadButton} statusStyle={styles.downloadStatus} />
+          </div>
           <button style={styles.button} onClick={() => navigate('/')}>
             На главную
           </button>
@@ -82,6 +86,28 @@ const styles = {
     padding: '24px',
     color: '#c00',
     fontWeight: 600,
+  },
+  download: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '8px',
+    marginTop: '16px',
+  },
+  downloadButton: {
+    padding: '10px 20px',
+    background: '#fff',
+    color: '#c00',
+    border: '1px solid #c00',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontSize: '14px',
+    fontWeight: 600,
+  },
+  downloadStatus: {
+    color: '#333',
+    fontSize: '13px',
+    fontWeight: 400,
   },
   button: {
     marginTop: '16px',
