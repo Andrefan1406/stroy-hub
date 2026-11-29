@@ -13,10 +13,15 @@ process.env.CONCRETE_DATA_DIR = dir;
 process.env.PLANRADAR_API_KEY = 'k';
 process.env.PLANRADAR_CUSTOMER_ID = '1';
 process.env.PLANRADAR_EXPORT_PAUSE_MS = '0';
+process.env.PLANRADAR_SYNC_PAUSE_MS = '0';
 process.env.PLANRADAR_EXPORT_RETRY_MS = '0';
 process.env.PLANRADAR_PROJECTS_FILE = path.join(dir, 'projects.json');
 fs.writeFileSync(process.env.PLANRADAR_PROJECTS_FILE, JSON.stringify({
-  'Жилой дом поз.63': { id: 'p63', emails: ['a@x.kz', 'b@x.kz'] },
+  'Жилой дом поз.63': { id: 'p63', people: [
+    { email: 'a@x.kz', department: 'ПТО' },
+    { email: 'b@x.kz', department: 'НЖЗ' },
+    { email: 'oge@x.kz', department: 'ОГЭ' }, // особый отдел: своя блокировка и свои замечания в файле
+  ] },
   'Лицей': { id: 'lic', emails: ['a@x.kz'] }, // у Лицея просрочек нет — запрашивать его не нужно
   'КОС': { id: 'kos', emails: ['other@x.kz'] },
 }));
@@ -24,12 +29,13 @@ fs.writeFileSync(process.env.PLANRADAR_PROJECTS_FILE, JSON.stringify({
 const { initSchema, getWriteDb } = require('./db');
 initSchema();
 const db = getWriteDb();
-const setOverdue = (id, name, count) => db.prepare(
-  "INSERT OR REPLACE INTO planradar_overdue (project_id, project_name, overdue_count, checked_at) VALUES (?, ?, ?, datetime('now'))"
-).run(id, name, count);
-setOverdue('p63', 'Жилой дом поз.63', 2);
-setOverdue('lic', 'Лицей', 0);
-setOverdue('kos', 'КОС', 1);
+// число просроченных по «корзинам»: '' — общие, иначе особый отдел (как после опроса)
+const setOverdue = (id, count, silo = '') => {
+  if (count > 0) db.prepare('INSERT OR REPLACE INTO planradar_overdue_silo (project_id, silo, overdue_count) VALUES (?, ?, ?)').run(id, silo, count);
+};
+setOverdue('p63', 2); // тикеты 1 и 2
+setOverdue('p63', 1, 'ОГЭ'); // тикет 4 — исполнитель из ОГЭ
+setOverdue('kos', 1);
 
 const { startJob, ruDate, cache } = require('./planradarMyOverdue');
 const mod = require('./planradarMyOverdue');
@@ -65,14 +71,16 @@ function mockApi() {
           ticket(1, '2020-03-01'), // давно просрочено
           ticket(2, '2020-01-15', { 'extension-date': '2020-02-01' }), // срок — по продлению, тоже просрочено, но раньше
           ticket(3, '2099-01-01'), // срок впереди — в файл не попадает
+          ticket(4, '2020-05-01', { 'assigned-to-id': 'u3' }), // исполнитель из ОГЭ — только в файле у сотрудников ОГЭ
           { id: 'x', attributes: { uuid: 'ux', subject: 'без срока', 'status-id': '1' } }, // срока нет — не попадает
         ],
       });
     }
     if (/projects\/p63\/users/.test(u)) {
       return json({ data: [
-        { id: 'u1', attributes: { firstname: 'Иван', lastname: 'Петров' } },
-        { id: 'u2', attributes: { firstname: 'Пётр', lastname: 'Сидоров' } },
+        { id: 'u1', attributes: { firstname: 'Иван', lastname: 'Петров', mail: 'ivan@x.kz' } },
+        { id: 'u2', attributes: { firstname: 'Пётр', lastname: 'Сидоров', mail: 'petr@x.kz' } }, // в справочнике нет — «общий»
+        { id: 'u3', attributes: { firstname: 'Олег', lastname: 'Огэшников', mail: 'OGE@x.kz' } }, // ОГЭ
       ] });
     }
     if (/tickets\/u1\/attachments/.test(u)) {
@@ -115,6 +123,29 @@ test('файл: нужные столбцы, только просроченны
   assert.equal(ws.getRow(3).getCell(3).value, 'Замечание 1');
   assert.equal(ws.getRow(3).getCell(5).value, '01.03.2020');
   assert.match(job.filename, /^Просроченные_замечания_PlanRadar_\d{4}-\d{2}-\d{2}\.xlsx$/);
+});
+
+test('сотрудник особого отдела получает в файле только замечания своего отдела, общий — только общие', async () => {
+  mock.restoreAll();
+  cache.clear();
+  mockApi();
+  const oge = startJob('oge@x.kz');
+  assert.equal(oge.silo, 'ОГЭ');
+  await oge.promise;
+  assert.equal(oge.status, 'done');
+  assert.equal(oge.count, 1, 'из четырёх просроченных — одно замечание ОГЭ');
+  const ws = (await readSheet(oge.buffer)).getWorksheet('Просроченные замечания');
+  assert.equal(ws.rowCount, 2);
+  assert.equal(ws.getRow(2).getCell(3).value, 'Замечание 4');
+  assert.equal(ws.getRow(2).getCell(2).value, 'Олег Огэшников', 'ответственный — имя из PlanRadar');
+
+  const general = startJob('a@x.kz');
+  assert.equal(general.silo, '');
+  await general.promise;
+  const rowsGeneral = (await readSheet(general.buffer)).getWorksheet('Просроченные замечания');
+  const subjects = [2, 3].map((n) => rowsGeneral.getRow(n).getCell(3).value);
+  assert.deepEqual(subjects, ['Замечание 2', 'Замечание 1']);
+  assert.equal(rowsGeneral.rowCount, 3, 'замечание ОГЭ общему сотруднику в файл не попадает');
 });
 
 test('фото встраиваются в таблицу к своему замечанию', async () => {

@@ -29,6 +29,7 @@ const OVERDUE_DAYS = 3;
 const OPEN_STATUSES = ['1', '2', '3', '4']; // открыто, в работе, устранено, на проверке (без закрытых и отклонённых)
 const PAGESIZE = 500;
 const PAUSE_MS = 2500; // лимит API — 30 запросов в минуту
+const pauseMs = () => (process.env.PLANRADAR_SYNC_PAUSE_MS !== undefined ? Number(process.env.PLANRADAR_SYNC_PAUSE_MS) : PAUSE_MS); // в тестах — 0
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const normalizeEmail = (email) => String(email || '').trim().toLowerCase();
@@ -71,65 +72,187 @@ function countOverdue(tickets, today = todayAlmaty()) {
   }).length;
 }
 
+// ---------- отделы ----------
+// Замечания «особых» отделов блокируют только сотрудников своего отдела (внутри
+// объекта), и сами эти сотрудники блокируются только замечаниями своего отдела.
+// Остальные отделы (ПТО, геодезия, НЖЗ…) — «общие»: их замечания блокируют
+// общих сотрудников объекта, как и раньше. «Корзина» (silo) замечания или
+// человека — это название особого отдела либо '' для общих.
+//
+// У замечания в PlanRadar нет отдела: оно назначено на человека (исполнителя).
+// Отдел исполнителя берётся из справочника по его email (у пользователей
+// PlanRadar он есть), причём по человеку в целом, а не по объекту: если он
+// где-то в справочнике числится в особом отделе, то особый везде. Исполнитель,
+// которого нет в справочнике, и замечание без исполнителя — «общие».
+const SPECIAL_DEPARTMENTS = ['ОГЭ', 'Фасад', 'ОВ, ВК'];
+const deptKey = (s) => String(s || '').toLowerCase().replace(/[\s,.]+/g, '');
+const SPECIAL_BY_KEY = new Map(SPECIAL_DEPARTMENTS.map((d) => [deptKey(d), d]));
+const siloOfDepartment = (dept) => SPECIAL_BY_KEY.get(deptKey(dept)) || '';
+
+// Закреплённые за объектом: новый формат `people: [{ email, name, department, chief }]`
+// и/или старый `emails: [...]` (отдела нет — «общие»). Дубль по email склеивается:
+// пустое поле заполняется, особый отдел главнее общего.
+function parsePeople(v) {
+  const byEmail = new Map();
+  const add = (email, name, department, chief) => {
+    const e = normalizeEmail(email);
+    if (!e) return;
+    const rec = { email: e, name: String(name || '').trim(), department: String(department || '').trim(), chief: !!chief };
+    const prev = byEmail.get(e);
+    if (!prev) {
+      byEmail.set(e, rec);
+      return;
+    }
+    if (!prev.name) prev.name = rec.name;
+    if (!prev.department || (!siloOfDepartment(prev.department) && siloOfDepartment(rec.department))) prev.department = rec.department;
+    prev.chief = prev.chief || rec.chief;
+  };
+  for (const p of Array.isArray(v.people) ? v.people : []) add(p && p.email, p && p.name, p && p.department, p && p.chief);
+  for (const e of Array.isArray(v.emails) ? v.emails : []) add(e);
+  return [...byEmail.values()];
+}
+
 function loadProjects() {
   try {
     const raw = JSON.parse(fs.readFileSync(PROJECTS_FILE, 'utf8'));
-    return Object.entries(raw).map(([name, v]) => ({
-      name,
-      id: String(v.id),
-      emails: (v.emails || []).map(normalizeEmail).filter(Boolean),
-    }));
+    return Object.entries(raw).map(([name, v]) => {
+      const people = parsePeople(v);
+      return { name, id: String(v.id), people, emails: people.map((p) => p.email) };
+    });
   } catch (err) {
     console.error('[planradar] не удалось прочитать справочник объектов:', err.message);
     return [];
   }
 }
 
+// email → корзина человека ('' — общий). Считается по всему справочнику.
+function buildSiloMap(projects = loadProjects()) {
+  const map = new Map();
+  for (const p of projects) {
+    for (const person of p.people) {
+      const silo = siloOfDepartment(person.department);
+      if (silo && !map.get(person.email)) map.set(person.email, silo);
+      else if (!map.has(person.email)) map.set(person.email, '');
+    }
+  }
+  return map;
+}
+const hasSpecial = (siloMap) => [...siloMap.values()].some(Boolean);
+const siloForEmail = (email, siloMap = buildSiloMap()) => siloMap.get(normalizeEmail(email)) || '';
+
+const customerId = () => process.env.PLANRADAR_CUSTOMER_ID || '1518857';
+
+function planradarHeaders() {
+  const key = process.env.PLANRADAR_API_KEY;
+  if (!key) throw new Error('не задан PLANRADAR_API_KEY');
+  return { 'X-PlanRadar-API-Key': key, Accept: 'application/json' };
+}
+
 // Все незакрытые замечания объекта (постранично).
 async function fetchOpenTickets(projectId) {
-  const key = process.env.PLANRADAR_API_KEY;
-  const customer = process.env.PLANRADAR_CUSTOMER_ID;
-  if (!key || !customer) throw new Error('не заданы PLANRADAR_API_KEY / PLANRADAR_CUSTOMER_ID');
-
+  const headers = planradarHeaders();
   const tickets = [];
   for (let page = 1; ; page++) {
     const params = new URLSearchParams({ page: String(page), pagesize: String(PAGESIZE) });
     params.append('filter[status_id][][predicate]', 'in');
     for (const s of OPEN_STATUSES) params.append('filter[status_id][][value][]', s);
-    const res = await fetch(`${API_BASE}/v2/${customer}/projects/${projectId}/tickets?${params}`, {
-      headers: { 'X-PlanRadar-API-Key': key, Accept: 'application/json' },
-    });
+    const res = await fetch(`${API_BASE}/v2/${customerId()}/projects/${projectId}/tickets?${params}`, { headers });
     if (!res.ok) throw new Error(`PlanRadar ${res.status}`);
     const body = await res.json();
     const batch = body.data || [];
     tickets.push(...batch);
-    await sleep(PAUSE_MS);
+    await sleep(pauseMs());
     if (batch.length < PAGESIZE) return tickets;
   }
+}
+
+// id пользователя PlanRadar → его email (нижним регистром) по объекту; кэш на
+// несколько часов — состав пользователей почти не меняется, а лимит API мал.
+const MAILS_TTL_MS = 6 * 3600 * 1000;
+const mailsCache = new Map(); // projectId → { at, map }
+async function fetchUserMails(projectId) {
+  const hit = mailsCache.get(projectId);
+  if (hit && Date.now() - hit.at < MAILS_TTL_MS) return hit.map;
+  const headers = planradarHeaders();
+  const map = new Map();
+  for (let page = 1; ; page++) {
+    const res = await fetch(`${API_BASE}/v1/${customerId()}/projects/${projectId}/users?page=${page}&pagesize=${PAGESIZE}`, { headers });
+    if (!res.ok) throw new Error(`PlanRadar ${res.status}`);
+    const batch = (await res.json()).data || [];
+    for (const u of batch) {
+      const mail = normalizeEmail(attr(u, 'mail'));
+      if (mail) map.set(String(u.id), mail);
+    }
+    await sleep(pauseMs());
+    if (batch.length < PAGESIZE) break;
+  }
+  mailsCache.set(projectId, { at: Date.now(), map });
+  return map;
+}
+
+// Корзина замечания — по email исполнителя.
+function ticketSilo(ticket, mailsById, siloMap) {
+  const raw = attr(ticket, 'assigned-to-id', 'assigned_to_id');
+  const id = raw && typeof raw === 'object' ? raw.id : raw;
+  if (id == null) return '';
+  const mail = mailsById.get(String(id));
+  return (mail && siloMap.get(mail)) || '';
+}
+
+// Просроченные замечания по корзинам: Map(корзина → число).
+function countOverdueBySilo(tickets, mailsById, siloMap, today = todayAlmaty()) {
+  const cutoff = daysBefore(today, OVERDUE_DAYS);
+  const counts = new Map();
+  for (const t of tickets) {
+    const deadline = ticketDeadline(t);
+    if (!deadline || deadline > cutoff) continue;
+    const silo = ticketSilo(t, mailsById, siloMap);
+    counts.set(silo, (counts.get(silo) || 0) + 1);
+  }
+  return counts;
 }
 
 let refreshing = false;
 
 // Обновляет число просроченных замечаний у объектов, за которыми кто-то
-// закреплён (остальные блокировать некого). Сбой по одному объекту не
-// стирает его прежнее значение и не мешает остальным.
+// закреплён (остальные блокировать некого), раздельно по корзинам. Сбой по
+// одному объекту (в том числе не загрузился список пользователей, без
+// которого отдел исполнителя не определить) не стирает его прежние значения и
+// не мешает остальным.
 async function refreshOverdue() {
   if (refreshing) return { skipped: true };
   refreshing = true;
   const db = getWriteDb();
-  const upsert = db.prepare(
+  const upsertTotal = db.prepare(
     `INSERT INTO planradar_overdue (project_id, project_name, overdue_count, checked_at)
      VALUES (?, ?, ?, datetime('now'))
      ON CONFLICT(project_id) DO UPDATE SET
        project_name = excluded.project_name, overdue_count = excluded.overdue_count, checked_at = excluded.checked_at`
   );
+  const deleteSilo = db.prepare('DELETE FROM planradar_overdue_silo WHERE project_id = ?');
+  const insertSilo = db.prepare('INSERT INTO planradar_overdue_silo (project_id, silo, overdue_count) VALUES (?, ?, ?)');
+  // всё или ничего: не должно получиться, что корзины объекта обновились наполовину
+  const save = db.transaction((project, counts) => {
+    let total = 0;
+    deleteSilo.run(project.id);
+    for (const [silo, n] of counts) {
+      if (n <= 0) continue;
+      insertSilo.run(project.id, silo, n);
+      total += n;
+    }
+    upsertTotal.run(project.id, project.name, total); // сумма по всем корзинам — прежнее поле, пока по нему кто-то читает
+  });
   let ok = 0;
   let failed = 0;
   try {
-    for (const project of loadProjects().filter((p) => p.emails.length)) {
+    const projects = loadProjects();
+    const siloMap = buildSiloMap(projects);
+    const needMails = hasSpecial(siloMap); // особых отделов нет — исполнителей различать не нужно, лишних запросов не делаем
+    for (const project of projects.filter((p) => p.people.length)) {
       try {
-        const count = countOverdue(await fetchOpenTickets(project.id));
-        upsert.run(project.id, project.name, count);
+        const tickets = await fetchOpenTickets(project.id);
+        const mails = needMails ? await fetchUserMails(project.id) : new Map();
+        save(project, countOverdueBySilo(tickets, mails, siloMap));
         ok += 1;
       } catch (err) {
         failed += 1;
@@ -143,19 +266,32 @@ async function refreshOverdue() {
   return { ok, failed };
 }
 
+// Число просроченных замечаний: Map("project_id\0корзина" → число).
+const siloKey = (projectId, silo) => `${projectId}\0${silo}`;
+function loadSiloCounts() {
+  return new Map(
+    getWriteDb().prepare('SELECT project_id, silo, overdue_count FROM planradar_overdue_silo').all()
+      .map((r) => [siloKey(r.project_id, r.silo), r.overdue_count])
+  );
+}
+
+const byCountThenName = (a, b) => b.count - a.count || a.project.localeCompare(b.project, 'ru');
+
 // Объекты с просроченными замечаниями, закреплённые за email:
-// [{ project, count }], по убыванию числа замечаний.
+// [{ project, count, department? }], по убыванию числа замечаний. Человек
+// блокируется только замечаниями своей корзины; department указан только у
+// особых отделов — чтобы в сообщении было видно, чьи это замечания.
 function overdueForEmail(email) {
   const target = normalizeEmail(email);
   if (!target) return [];
-  const rows = new Map(
-    getWriteDb().prepare('SELECT project_id, overdue_count FROM planradar_overdue').all().map((r) => [r.project_id, r.overdue_count])
-  );
-  return loadProjects()
+  const projects = loadProjects();
+  const silo = siloForEmail(target, buildSiloMap(projects));
+  const counts = loadSiloCounts();
+  return projects
     .filter((p) => p.emails.includes(target))
-    .map((p) => ({ project: p.name, count: rows.get(p.id) || 0 }))
+    .map((p) => ({ project: p.name, count: counts.get(siloKey(p.id, silo)) || 0, ...(silo ? { department: silo } : {}) }))
     .filter((x) => x.count > 0)
-    .sort((a, b) => b.count - a.count || a.project.localeCompare(b.project, 'ru'));
+    .sort(byCountThenName);
 }
 
 // Общий выключатель блокировки (app_settings). По умолчанию ВЫКЛЮЧЕН: пока
@@ -175,20 +311,21 @@ function setBlockEnabled(enabled, by) {
 
 // Сводка для админки: у кого сейчас были бы закрыты заявки (независимо от выключателя).
 function listBlockedUsers() {
-  const counts = new Map(
-    getWriteDb().prepare('SELECT project_id, overdue_count FROM planradar_overdue').all().map((r) => [r.project_id, r.overdue_count])
-  );
+  const projects = loadProjects();
+  const siloMap = buildSiloMap(projects);
+  const counts = loadSiloCounts();
   const byEmail = new Map();
-  for (const p of loadProjects()) {
-    const count = counts.get(p.id) || 0;
-    if (!count) continue;
+  for (const p of projects) {
     for (const email of p.emails) {
+      const silo = siloForEmail(email, siloMap);
+      const count = counts.get(siloKey(p.id, silo)) || 0;
+      if (!count) continue;
       if (!byEmail.has(email)) byEmail.set(email, []);
-      byEmail.get(email).push({ project: p.name, count });
+      byEmail.get(email).push({ project: p.name, count, ...(silo ? { department: silo } : {}) });
     }
   }
   return [...byEmail.entries()]
-    .map(([email, items]) => ({ email, items: items.sort((a, b) => b.count - a.count || a.project.localeCompare(b.project, 'ru')) }))
+    .map(([email, items]) => ({ email, items: items.sort(byCountThenName) }))
     .sort((a, b) => a.email.localeCompare(b.email));
 }
 
@@ -242,4 +379,5 @@ module.exports = {
   isBlockEnabled, setBlockEnabled, listBlockedUsers,
   loadProjects, attr, API_BASE, OPEN_STATUSES,
   countOverdue, ticketDeadline, daysBefore, todayAlmaty, OVERDUE_DAYS,
+  SPECIAL_DEPARTMENTS, siloOfDepartment, buildSiloMap, hasSpecial, siloForEmail, fetchUserMails, ticketSilo, countOverdueBySilo,
 };

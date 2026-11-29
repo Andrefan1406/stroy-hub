@@ -82,7 +82,8 @@ def to_date(value):
 
 
 def load_projects():
-    """Справочник {название: {"id": ..., "emails": [...]}} из projects.json."""
+    """Справочник {название: {"id": ..., "people": [{email, name, department, chief}]}} из projects.json
+    (у старых записей вместо `people` — список `emails`)."""
     if not PROJECTS_FILE.exists():
         raise SystemExit("Нет projects.json. Создайте справочник: python scripts/planradar/update_projects.py")
     return json.loads(PROJECTS_FILE.read_text(encoding="utf-8"))

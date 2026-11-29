@@ -16,6 +16,7 @@ import { db } from "../firebase";
 import { gapWarningMessage } from "../peopleGapsGate";
 import { gprBlockMessage } from "../gprReportGate";
 import { manualBlockMessage } from "../manualBlockGate";
+import { planradarItemText } from "../planradarGate";
 
 const API_URL = process.env.REACT_APP_CONCRETE_CHAT_API_URL || "http://localhost:4000";
 
@@ -374,7 +375,7 @@ const PlanradarSection = () => {
                 {state.users.map((u) => (
                   <tr key={u.email}>
                     <td style={{ ...s.td, ...s.tdEmail }}>{u.email}</td>
-                    <td style={s.td}>{u.items.map((i) => `${i.project} — ${i.count} шт.`).join("; ")}</td>
+                    <td style={s.td}>{u.items.map(planradarItemText).join("; ")}</td>
                   </tr>
                 ))}
               </tbody>

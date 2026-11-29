@@ -16,7 +16,10 @@
 const express = require('express');
 const ExcelJS = require('exceljs');
 const { requireUser } = require('./adminAuth');
-const { loadProjects, overdueForEmail, todayAlmaty, daysBefore, OVERDUE_DAYS } = require('./planradar');
+const {
+  loadProjects, overdueForEmail, todayAlmaty, daysBefore, OVERDUE_DAYS,
+  buildSiloMap, hasSpecial, siloForEmail, fetchUserMails, ticketSilo,
+} = require('./planradar');
 const {
   fetchAllTickets, fetchRefs, fetchTicketPhotos, downloadPhoto, ticketRow, deadlineOf, MAX_INLINE_PHOTOS,
 } = require('./planradarExport');
@@ -43,22 +46,28 @@ const colPx = (width) => Math.round(width * 7 + 5); // ширина столбц
 const ruDate = (iso) => (iso ? iso.split('-').reverse().join('.') : '');
 
 // ---------- сбор замечаний ----------
-const cache = new Map(); // projectId → { at, rows }
+const cache = new Map(); // "projectId\0корзина" → { at, rows }
 
-// Просроченные замечания объекта со скачанными миниатюрами. Фото собираются
+// Просроченные замечания объекта одной «корзины» (silo: '' — общие, иначе
+// особый отдел, см. planradar.js) со скачанными миниатюрами: человек видит
+// ровно те замечания, из-за которых его блокирует, а не чужие. Фото собираются
 // из обеих групп (само замечание и «фотоподтверждение устранения»), не больше
 // MAX_INLINE_PHOTOS на замечание. Сбой по фото не роняет выгрузку — у такого
 // замечания просто нет картинок, а результат не кэшируется, чтобы следующая
 // попытка могла получить фото.
-async function collectProject(project, onStep = () => {}) {
-  const hit = cache.get(project.id);
+async function collectProject(project, silo = '', onStep = () => {}) {
+  const cacheKey = `${project.id}\0${silo}`;
+  const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.rows;
 
   const { tickets, fieldNames } = await fetchAllTickets(project.id, { openOnly: true });
   const cutoff = daysBefore(todayAlmaty(), OVERDUE_DAYS);
+  const siloMap = buildSiloMap();
+  // как и при опросе: без особых отделов исполнителей различать не нужно
+  const mails = hasSpecial(siloMap) ? await fetchUserMails(project.id) : new Map();
   const overdue = tickets.filter((t) => {
     const deadline = deadlineOf(t);
-    return deadline && deadline <= cutoff;
+    return deadline && deadline <= cutoff && ticketSilo(t, mails, siloMap) === silo;
   });
 
   let rows = [];
@@ -82,7 +91,7 @@ async function collectProject(project, onStep = () => {}) {
     }
     await Promise.all(downloads);
   }
-  if (!photoFailed) cache.set(project.id, { at: Date.now(), rows });
+  if (!photoFailed) cache.set(cacheKey, { at: Date.now(), rows });
   return rows;
 }
 
@@ -194,7 +203,7 @@ async function run(job, projects) {
     for (const project of projects) {
       job.progress.current = project.name;
       try {
-        rows.push(...(await collectProject(project, (step) => { job.progress.current = step; })));
+        rows.push(...(await collectProject(project, job.silo, (step) => { job.progress.current = step; })));
       } catch (err) {
         job.errors.push({ project: project.name, error: err.message });
       }
@@ -232,6 +241,7 @@ function startJob(email) {
   const job = {
     id: `my${Date.now().toString(36)}${++counter}`,
     email,
+    silo: siloForEmail(email), // корзина человека: '' — общая, иначе его особый отдел
     status: 'queued',
     count: 0,
     progress: { done: 0, total: projects.length, current: null },

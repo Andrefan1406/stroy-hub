@@ -8,10 +8,14 @@ import { getAuth } from 'firebase/auth';
 
 const API_URL = process.env.REACT_APP_CONCRETE_CHAT_API_URL || 'http://localhost:4000';
 
-// items: [{ project, count }] -> «Жилой дом поз.63 — 5 шт., Лицей — 2 шт.»
+// Строка одного объекта. У особых отделов (ОГЭ, Фасад, ОВ ВК — своя блокировка
+// внутри объекта) перед названием стоит отдел: «ОГЭ: Спорт 2 — 3 шт.».
+export const planradarItemText = (i) => `${i.department ? `${i.department}: ` : ''}${i.project} — ${i.count} шт.`;
+
+// items: [{ project, count, department? }] -> «Жилой дом поз.63 — 5 шт., Лицей — 2 шт.»
 export const planradarBlockMessage = (items) =>
   `Подача заявок недоступна: есть не закрытые замечания в PlanRadar, срок которых истёк более трёх дней назад — ${items
-    .map((i) => `${i.project} — ${i.count} шт.`)
+    .map(planradarItemText)
     .join(', ')}.`;
 
 // ---- Выгрузка своих просроченных замечаний в Excel (кнопка в предупреждении) ----

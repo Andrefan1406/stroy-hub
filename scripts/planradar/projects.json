@@ -1,342 +1,1310 @@
 {
   "Brick Town 2": {
     "id": "dooqqpz",
-    "emails": [
-      "b.azimhan@vkdevgroup.kz",
-      "bekarys.bagdaruly@mail.ru",
-      "belyugenev@mail.ru",
-      "dias.jakejan.19@mail.ru",
-      "sh.kalymgazinova@vkdevgroup.kz",
-      "inzhener61@mail.ru",
-      "vk.geodezist3@vkdevgroup.kz",
-      "temirkanovabai20@gmail.com"
+    "people": [
+      {
+        "email": "b.azimhan@vkdevgroup.kz",
+        "name": "Әзімхан Бекбол",
+        "department": "Брик Таун",
+        "chief": true
+      },
+      {
+        "email": "bekarys.bagdaruly@mail.ru",
+        "name": "Бағдатұлы Бекарыс",
+        "department": "Брик Таун"
+      },
+      {
+        "email": "belyugenev@mail.ru",
+        "name": "Белюгенев Асылбек",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "dias.jakejan.19@mail.ru",
+        "name": "Жәкежанов Диас",
+        "department": "Брик Таун"
+      },
+      {
+        "email": "sh.kalymgazinova@vkdevgroup.kz",
+        "name": "Калымгазинова Шырын",
+        "department": "ПТО"
+      },
+      {
+        "email": "inzhener61@mail.ru",
+        "name": "Кашкынбаев Талгат",
+        "department": "Авангард"
+      },
+      {
+        "email": "vk.geodezist3@vkdevgroup.kz",
+        "name": "Ташенов Айбат",
+        "department": "Геодезия"
+      },
+      {
+        "email": "temirkanovabai20@gmail.com",
+        "name": "Темирканов Абай",
+        "department": "ОГЭ"
+      }
     ]
   },
   "Brick Town 3": {
     "id": "lmmzpey",
-    "emails": [
-      "b.azimhan@vkdevgroup.kz",
-      "bekarys.bagdaruly@mail.ru",
-      "belyugenev@mail.ru",
-      "dias.jakejan.19@mail.ru",
-      "sh.kalymgazinova@vkdevgroup.kz",
-      "inzhener61@mail.ru",
-      "vk.geodezist3@vkdevgroup.kz",
-      "temirkanovabai20@gmail.com"
+    "people": [
+      {
+        "email": "b.azimhan@vkdevgroup.kz",
+        "name": "Әзімхан Бекбол",
+        "department": "Брик Таун",
+        "chief": true
+      },
+      {
+        "email": "bekarys.bagdaruly@mail.ru",
+        "name": "Бағдатұлы Бекарыс",
+        "department": "Брик Таун"
+      },
+      {
+        "email": "belyugenev@mail.ru",
+        "name": "Белюгенев Асылбек",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "dias.jakejan.19@mail.ru",
+        "name": "Жәкежанов Диас",
+        "department": "Брик Таун"
+      },
+      {
+        "email": "sh.kalymgazinova@vkdevgroup.kz",
+        "name": "Калымгазинова Шырын",
+        "department": "ПТО"
+      },
+      {
+        "email": "inzhener61@mail.ru",
+        "name": "Кашкынбаев Талгат",
+        "department": "Авангард"
+      },
+      {
+        "email": "vk.geodezist3@vkdevgroup.kz",
+        "name": "Ташенов Айбат",
+        "department": "Геодезия"
+      },
+      {
+        "email": "temirkanovabai20@gmail.com",
+        "name": "Темирканов Абай",
+        "department": "ОГЭ"
+      }
     ]
   },
   "Бизнес центр пр.Победы": {
     "id": "zxxggpq",
-    "emails": [
-      "kemelahmer@gmail.com",
-      "vk.pto31@vkdevgroup.kz",
-      "inzhener61@mail.ru",
-      "musahanovadilet102@gmail.com",
-      "vk.geodezist3@vkdevgroup.kz",
-      "temirkanovabai20@gmail.com",
-      "vk.nybc@vkdevgroup.kz"
+    "people": [
+      {
+        "email": "kemelahmer@gmail.com",
+        "name": "Боленханов Кемел",
+        "department": "БЦ"
+      },
+      {
+        "email": "vk.pto31@vkdevgroup.kz",
+        "name": "Гончар Павел",
+        "department": "ПТО"
+      },
+      {
+        "email": "inzhener61@mail.ru",
+        "name": "Кашкынбаев Талгат",
+        "department": "Авангард"
+      },
+      {
+        "email": "musahanovadilet102@gmail.com",
+        "name": "Мусаканов Адлет",
+        "department": "БЦ",
+        "chief": true
+      },
+      {
+        "email": "vk.geodezist3@vkdevgroup.kz",
+        "name": "Ташенов Айбат",
+        "department": "Геодезия"
+      },
+      {
+        "email": "temirkanovabai20@gmail.com",
+        "name": "Темирканов Абай",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "vk.nybc@vkdevgroup.kz",
+        "name": "Юмаев Александр",
+        "department": "Бизнес Центр"
+      }
     ]
   },
   "Благоустройство 12-16 этажей": {
     "id": "aqwldwb",
-    "emails": []
+    "people": []
   },
   "Жилой дом поз.56": {
     "id": "oggxeek",
-    "emails": [
-      "aslan77aziza@mail.ru",
-      "raimbek042@gmail.com",
-      "belyugenev@mail.ru",
-      "inzhener.pto@vkdevgroup.kz",
-      "eng.pto2@vkdevgroup.kz",
-      "rizatkimadij@gmail.com",
-      "pom.pto@vkdevgroup.kz",
-      "pom2_pto@vkdevgroup.kz",
-      "vk.pto.42@vkdevgroup.kz",
-      "t7453845@gmail.com",
-      "inzhener61@mail.ru",
-      "e.makazhanov_eu@vkdevgroup.kz",
-      "b.mashut_eu@vkdevgroup.kz",
-      "ersanatnurlanuly@gmail.com",
-      "ongarbaevmuhammeddiar@gmail.com",
-      "vk.pto30@vkdevgroup.kz",
-      "seytbekakzhol@gmail.com",
-      "inzhener.pto.nurlizhol@vkdevgroup.kz",
-      "amanserikov66@gmail.com",
-      "ko6t6i6k@gmail.com",
-      "vk.geodezist3@vkdevgroup.kz",
-      "temirkanovabai20@gmail.com",
-      "nkhimeldin@gmail.com",
-      "yushkosaveli@gmail.com"
+    "people": [
+      {
+        "email": "aslan77aziza@mail.ru",
+        "name": "Аскаргазулы Аслан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "raimbek042@gmail.com",
+        "name": "Базарханов Райымбек",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "belyugenev@mail.ru",
+        "name": "Белюгенев Асылбек",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "inzhener.pto@vkdevgroup.kz",
+        "name": "Воденников Алексей",
+        "department": "ПТО"
+      },
+      {
+        "email": "eng.pto2@vkdevgroup.kz",
+        "name": "Губарева Юлия",
+        "department": "ПТО"
+      },
+      {
+        "email": "rizatkimadij@gmail.com",
+        "name": "Жанатулы Ризат",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "pom.pto@vkdevgroup.kz",
+        "name": "Жанузакова Алтынай",
+        "department": "ПТО"
+      },
+      {
+        "email": "pom2_pto@vkdevgroup.kz",
+        "name": "Иванникова Валентина",
+        "department": "ПТО"
+      },
+      {
+        "email": "vk.pto.42@vkdevgroup.kz",
+        "name": "Карабекова Жупар",
+        "department": "ПТО"
+      },
+      {
+        "email": "t7453845@gmail.com",
+        "name": "Карсыбеков Нурали",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "inzhener61@mail.ru",
+        "name": "Кашкынбаев Талгат",
+        "department": "Авангард"
+      },
+      {
+        "email": "e.makazhanov_eu@vkdevgroup.kz",
+        "name": "Макажанов Ержан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "b.mashut_eu@vkdevgroup.kz",
+        "name": "Масхут Болатхан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "ersanatnurlanuly@gmail.com",
+        "name": "Нурланулы Ерсанат",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "ongarbaevmuhammeddiar@gmail.com",
+        "name": "Оңғарбаев Мұхаммеддияр",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "vk.pto30@vkdevgroup.kz",
+        "name": "Расщупкин Игорь",
+        "department": "ПТО"
+      },
+      {
+        "email": "seytbekakzhol@gmail.com",
+        "name": "Сейтбек Акжол",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "inzhener.pto.nurlizhol@vkdevgroup.kz",
+        "name": "Семенова Влада",
+        "department": "ПТО"
+      },
+      {
+        "email": "amanserikov66@gmail.com",
+        "name": "Сериков Аман",
+        "department": "Фасад"
+      },
+      {
+        "email": "ko6t6i6k@gmail.com",
+        "name": "Страшко Никита",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "vk.geodezist3@vkdevgroup.kz",
+        "name": "Ташенов Айбат",
+        "department": "Геодезия"
+      },
+      {
+        "email": "temirkanovabai20@gmail.com",
+        "name": "Темирканов Абай",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "nkhimeldin@gmail.com",
+        "name": "Химелдин Нурсултан",
+        "department": "Фасад"
+      },
+      {
+        "email": "yushkosaveli@gmail.com",
+        "name": "Юшко Савелий",
+        "department": "НЖЗ"
+      }
     ]
   },
   "Жилой дом поз.59": {
     "id": "bqqlmxl",
-    "emails": [
-      "aslan77aziza@mail.ru",
-      "raimbek042@gmail.com",
-      "belyugenev@mail.ru",
-      "inzhener.pto@vkdevgroup.kz",
-      "eng.pto2@vkdevgroup.kz",
-      "rizatkimadij@gmail.com",
-      "pom.pto@vkdevgroup.kz",
-      "pom2_pto@vkdevgroup.kz",
-      "vk.pto.42@vkdevgroup.kz",
-      "t7453845@gmail.com",
-      "inzhener61@mail.ru",
-      "e.makazhanov_eu@vkdevgroup.kz",
-      "b.mashut_eu@vkdevgroup.kz",
-      "ersanatnurlanuly@gmail.com",
-      "ongarbaevmuhammeddiar@gmail.com",
-      "vk.pto30@vkdevgroup.kz",
-      "seytbekakzhol@gmail.com",
-      "inzhener.pto.nurlizhol@vkdevgroup.kz",
-      "amanserikov66@gmail.com",
-      "ko6t6i6k@gmail.com",
-      "vk.geodezist3@vkdevgroup.kz",
-      "temirkanovabai20@gmail.com",
-      "nkhimeldin@gmail.com",
-      "yushkosaveli@gmail.com"
+    "people": [
+      {
+        "email": "aslan77aziza@mail.ru",
+        "name": "Аскаргазулы Аслан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "raimbek042@gmail.com",
+        "name": "Базарханов Райымбек",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "belyugenev@mail.ru",
+        "name": "Белюгенев Асылбек",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "inzhener.pto@vkdevgroup.kz",
+        "name": "Воденников Алексей",
+        "department": "ПТО"
+      },
+      {
+        "email": "eng.pto2@vkdevgroup.kz",
+        "name": "Губарева Юлия",
+        "department": "ПТО"
+      },
+      {
+        "email": "rizatkimadij@gmail.com",
+        "name": "Жанатулы Ризат",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "pom.pto@vkdevgroup.kz",
+        "name": "Жанузакова Алтынай",
+        "department": "ПТО"
+      },
+      {
+        "email": "pom2_pto@vkdevgroup.kz",
+        "name": "Иванникова Валентина",
+        "department": "ПТО"
+      },
+      {
+        "email": "vk.pto.42@vkdevgroup.kz",
+        "name": "Карабекова Жупар",
+        "department": "ПТО"
+      },
+      {
+        "email": "t7453845@gmail.com",
+        "name": "Карсыбеков Нурали",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "inzhener61@mail.ru",
+        "name": "Кашкынбаев Талгат",
+        "department": "Авангард"
+      },
+      {
+        "email": "e.makazhanov_eu@vkdevgroup.kz",
+        "name": "Макажанов Ержан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "b.mashut_eu@vkdevgroup.kz",
+        "name": "Масхут Болатхан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "ersanatnurlanuly@gmail.com",
+        "name": "Нурланулы Ерсанат",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "ongarbaevmuhammeddiar@gmail.com",
+        "name": "Оңғарбаев Мұхаммеддияр",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "vk.pto30@vkdevgroup.kz",
+        "name": "Расщупкин Игорь",
+        "department": "ПТО"
+      },
+      {
+        "email": "seytbekakzhol@gmail.com",
+        "name": "Сейтбек Акжол",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "inzhener.pto.nurlizhol@vkdevgroup.kz",
+        "name": "Семенова Влада",
+        "department": "ПТО"
+      },
+      {
+        "email": "amanserikov66@gmail.com",
+        "name": "Сериков Аман",
+        "department": "Фасад"
+      },
+      {
+        "email": "ko6t6i6k@gmail.com",
+        "name": "Страшко Никита",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "vk.geodezist3@vkdevgroup.kz",
+        "name": "Ташенов Айбат",
+        "department": "Геодезия"
+      },
+      {
+        "email": "temirkanovabai20@gmail.com",
+        "name": "Темирканов Абай",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "nkhimeldin@gmail.com",
+        "name": "Химелдин Нурсултан",
+        "department": "Фасад"
+      },
+      {
+        "email": "yushkosaveli@gmail.com",
+        "name": "Юшко Савелий",
+        "department": "НЖЗ"
+      }
     ]
   },
   "Жилой дом поз.63": {
     "id": "mddabgk",
-    "emails": [
-      "aslan77aziza@mail.ru",
-      "raimbek042@gmail.com",
-      "belyugenev@mail.ru",
-      "inzhener.pto@vkdevgroup.kz",
-      "eng.pto2@vkdevgroup.kz",
-      "rizatkimadij@gmail.com",
-      "pom.pto@vkdevgroup.kz",
-      "pom2_pto@vkdevgroup.kz",
-      "vk.pto.42@vkdevgroup.kz",
-      "t7453845@gmail.com",
-      "inzhener61@mail.ru",
-      "e.makazhanov_eu@vkdevgroup.kz",
-      "b.mashut_eu@vkdevgroup.kz",
-      "ersanatnurlanuly@gmail.com",
-      "ongarbaevmuhammeddiar@gmail.com",
-      "vk.pto30@vkdevgroup.kz",
-      "seytbekakzhol@gmail.com",
-      "inzhener.pto.nurlizhol@vkdevgroup.kz",
-      "amanserikov66@gmail.com",
-      "ko6t6i6k@gmail.com",
-      "vk.geodezist3@vkdevgroup.kz",
-      "temirkanovabai20@gmail.com",
-      "nkhimeldin@gmail.com",
-      "yushkosaveli@gmail.com"
+    "people": [
+      {
+        "email": "aslan77aziza@mail.ru",
+        "name": "Аскаргазулы Аслан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "raimbek042@gmail.com",
+        "name": "Базарханов Райымбек",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "belyugenev@mail.ru",
+        "name": "Белюгенев Асылбек",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "inzhener.pto@vkdevgroup.kz",
+        "name": "Воденников Алексей",
+        "department": "ПТО"
+      },
+      {
+        "email": "eng.pto2@vkdevgroup.kz",
+        "name": "Губарева Юлия",
+        "department": "ПТО"
+      },
+      {
+        "email": "rizatkimadij@gmail.com",
+        "name": "Жанатулы Ризат",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "pom.pto@vkdevgroup.kz",
+        "name": "Жанузакова Алтынай",
+        "department": "ПТО"
+      },
+      {
+        "email": "pom2_pto@vkdevgroup.kz",
+        "name": "Иванникова Валентина",
+        "department": "ПТО"
+      },
+      {
+        "email": "vk.pto.42@vkdevgroup.kz",
+        "name": "Карабекова Жупар",
+        "department": "ПТО"
+      },
+      {
+        "email": "t7453845@gmail.com",
+        "name": "Карсыбеков Нурали",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "inzhener61@mail.ru",
+        "name": "Кашкынбаев Талгат",
+        "department": "Авангард"
+      },
+      {
+        "email": "e.makazhanov_eu@vkdevgroup.kz",
+        "name": "Макажанов Ержан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "b.mashut_eu@vkdevgroup.kz",
+        "name": "Масхут Болатхан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "ersanatnurlanuly@gmail.com",
+        "name": "Нурланулы Ерсанат",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "ongarbaevmuhammeddiar@gmail.com",
+        "name": "Оңғарбаев Мұхаммеддияр",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "vk.pto30@vkdevgroup.kz",
+        "name": "Расщупкин Игорь",
+        "department": "ПТО"
+      },
+      {
+        "email": "seytbekakzhol@gmail.com",
+        "name": "Сейтбек Акжол",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "inzhener.pto.nurlizhol@vkdevgroup.kz",
+        "name": "Семенова Влада",
+        "department": "ПТО"
+      },
+      {
+        "email": "amanserikov66@gmail.com",
+        "name": "Сериков Аман",
+        "department": "Фасад"
+      },
+      {
+        "email": "ko6t6i6k@gmail.com",
+        "name": "Страшко Никита",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "vk.geodezist3@vkdevgroup.kz",
+        "name": "Ташенов Айбат",
+        "department": "Геодезия"
+      },
+      {
+        "email": "temirkanovabai20@gmail.com",
+        "name": "Темирканов Абай",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "nkhimeldin@gmail.com",
+        "name": "Химелдин Нурсултан",
+        "department": "Фасад"
+      },
+      {
+        "email": "yushkosaveli@gmail.com",
+        "name": "Юшко Савелий",
+        "department": "НЖЗ"
+      }
     ]
   },
   "Жилой дом поз.64": {
     "id": "bqqllbm",
-    "emails": [
-      "aslan77aziza@mail.ru",
-      "raimbek042@gmail.com",
-      "belyugenev@mail.ru",
-      "inzhener.pto@vkdevgroup.kz",
-      "eng.pto2@vkdevgroup.kz",
-      "rizatkimadij@gmail.com",
-      "pom.pto@vkdevgroup.kz",
-      "pom2_pto@vkdevgroup.kz",
-      "vk.pto.42@vkdevgroup.kz",
-      "t7453845@gmail.com",
-      "inzhener61@mail.ru",
-      "e.makazhanov_eu@vkdevgroup.kz",
-      "b.mashut_eu@vkdevgroup.kz",
-      "ersanatnurlanuly@gmail.com",
-      "ongarbaevmuhammeddiar@gmail.com",
-      "vk.pto30@vkdevgroup.kz",
-      "seytbekakzhol@gmail.com",
-      "inzhener.pto.nurlizhol@vkdevgroup.kz",
-      "amanserikov66@gmail.com",
-      "ko6t6i6k@gmail.com",
-      "vk.geodezist3@vkdevgroup.kz",
-      "temirkanovabai20@gmail.com",
-      "nkhimeldin@gmail.com",
-      "yushkosaveli@gmail.com"
+    "people": [
+      {
+        "email": "aslan77aziza@mail.ru",
+        "name": "Аскаргазулы Аслан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "raimbek042@gmail.com",
+        "name": "Базарханов Райымбек",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "belyugenev@mail.ru",
+        "name": "Белюгенев Асылбек",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "inzhener.pto@vkdevgroup.kz",
+        "name": "Воденников Алексей",
+        "department": "ПТО"
+      },
+      {
+        "email": "eng.pto2@vkdevgroup.kz",
+        "name": "Губарева Юлия",
+        "department": "ПТО"
+      },
+      {
+        "email": "rizatkimadij@gmail.com",
+        "name": "Жанатулы Ризат",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "pom.pto@vkdevgroup.kz",
+        "name": "Жанузакова Алтынай",
+        "department": "ПТО"
+      },
+      {
+        "email": "pom2_pto@vkdevgroup.kz",
+        "name": "Иванникова Валентина",
+        "department": "ПТО"
+      },
+      {
+        "email": "vk.pto.42@vkdevgroup.kz",
+        "name": "Карабекова Жупар",
+        "department": "ПТО"
+      },
+      {
+        "email": "t7453845@gmail.com",
+        "name": "Карсыбеков Нурали",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "inzhener61@mail.ru",
+        "name": "Кашкынбаев Талгат",
+        "department": "Авангард"
+      },
+      {
+        "email": "e.makazhanov_eu@vkdevgroup.kz",
+        "name": "Макажанов Ержан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "b.mashut_eu@vkdevgroup.kz",
+        "name": "Масхут Болатхан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "ersanatnurlanuly@gmail.com",
+        "name": "Нурланулы Ерсанат",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "ongarbaevmuhammeddiar@gmail.com",
+        "name": "Оңғарбаев Мұхаммеддияр",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "vk.pto30@vkdevgroup.kz",
+        "name": "Расщупкин Игорь",
+        "department": "ПТО"
+      },
+      {
+        "email": "seytbekakzhol@gmail.com",
+        "name": "Сейтбек Акжол",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "inzhener.pto.nurlizhol@vkdevgroup.kz",
+        "name": "Семенова Влада",
+        "department": "ПТО"
+      },
+      {
+        "email": "amanserikov66@gmail.com",
+        "name": "Сериков Аман",
+        "department": "Фасад"
+      },
+      {
+        "email": "ko6t6i6k@gmail.com",
+        "name": "Страшко Никита",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "vk.geodezist3@vkdevgroup.kz",
+        "name": "Ташенов Айбат",
+        "department": "Геодезия"
+      },
+      {
+        "email": "temirkanovabai20@gmail.com",
+        "name": "Темирканов Абай",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "nkhimeldin@gmail.com",
+        "name": "Химелдин Нурсултан",
+        "department": "Фасад"
+      },
+      {
+        "email": "yushkosaveli@gmail.com",
+        "name": "Юшко Савелий",
+        "department": "НЖЗ"
+      }
     ]
   },
   "Жилой дом поз.65": {
     "id": "wddlpxm",
-    "emails": [
-      "aslan77aziza@mail.ru",
-      "raimbek042@gmail.com",
-      "belyugenev@mail.ru",
-      "inzhener.pto@vkdevgroup.kz",
-      "eng.pto2@vkdevgroup.kz",
-      "rizatkimadij@gmail.com",
-      "pom.pto@vkdevgroup.kz",
-      "pom2_pto@vkdevgroup.kz",
-      "vk.pto.42@vkdevgroup.kz",
-      "t7453845@gmail.com",
-      "inzhener61@mail.ru",
-      "e.makazhanov_eu@vkdevgroup.kz",
-      "b.mashut_eu@vkdevgroup.kz",
-      "ersanatnurlanuly@gmail.com",
-      "ongarbaevmuhammeddiar@gmail.com",
-      "vk.pto30@vkdevgroup.kz",
-      "seytbekakzhol@gmail.com",
-      "inzhener.pto.nurlizhol@vkdevgroup.kz",
-      "amanserikov66@gmail.com",
-      "ko6t6i6k@gmail.com",
-      "vk.geodezist3@vkdevgroup.kz",
-      "temirkanovabai20@gmail.com",
-      "nkhimeldin@gmail.com",
-      "yushkosaveli@gmail.com"
+    "people": [
+      {
+        "email": "aslan77aziza@mail.ru",
+        "name": "Аскаргазулы Аслан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "raimbek042@gmail.com",
+        "name": "Базарханов Райымбек",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "belyugenev@mail.ru",
+        "name": "Белюгенев Асылбек",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "inzhener.pto@vkdevgroup.kz",
+        "name": "Воденников Алексей",
+        "department": "ПТО"
+      },
+      {
+        "email": "eng.pto2@vkdevgroup.kz",
+        "name": "Губарева Юлия",
+        "department": "ПТО"
+      },
+      {
+        "email": "rizatkimadij@gmail.com",
+        "name": "Жанатулы Ризат",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "pom.pto@vkdevgroup.kz",
+        "name": "Жанузакова Алтынай",
+        "department": "ПТО"
+      },
+      {
+        "email": "pom2_pto@vkdevgroup.kz",
+        "name": "Иванникова Валентина",
+        "department": "ПТО"
+      },
+      {
+        "email": "vk.pto.42@vkdevgroup.kz",
+        "name": "Карабекова Жупар",
+        "department": "ПТО"
+      },
+      {
+        "email": "t7453845@gmail.com",
+        "name": "Карсыбеков Нурали",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "inzhener61@mail.ru",
+        "name": "Кашкынбаев Талгат",
+        "department": "Авангард"
+      },
+      {
+        "email": "e.makazhanov_eu@vkdevgroup.kz",
+        "name": "Макажанов Ержан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "b.mashut_eu@vkdevgroup.kz",
+        "name": "Масхут Болатхан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "ersanatnurlanuly@gmail.com",
+        "name": "Нурланулы Ерсанат",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "ongarbaevmuhammeddiar@gmail.com",
+        "name": "Оңғарбаев Мұхаммеддияр",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "vk.pto30@vkdevgroup.kz",
+        "name": "Расщупкин Игорь",
+        "department": "ПТО"
+      },
+      {
+        "email": "seytbekakzhol@gmail.com",
+        "name": "Сейтбек Акжол",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "inzhener.pto.nurlizhol@vkdevgroup.kz",
+        "name": "Семенова Влада",
+        "department": "ПТО"
+      },
+      {
+        "email": "amanserikov66@gmail.com",
+        "name": "Сериков Аман",
+        "department": "Фасад"
+      },
+      {
+        "email": "ko6t6i6k@gmail.com",
+        "name": "Страшко Никита",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "vk.geodezist3@vkdevgroup.kz",
+        "name": "Ташенов Айбат",
+        "department": "Геодезия"
+      },
+      {
+        "email": "temirkanovabai20@gmail.com",
+        "name": "Темирканов Абай",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "nkhimeldin@gmail.com",
+        "name": "Химелдин Нурсултан",
+        "department": "Фасад"
+      },
+      {
+        "email": "yushkosaveli@gmail.com",
+        "name": "Юшко Савелий",
+        "department": "НЖЗ"
+      }
     ]
   },
   "Жилой дом поз.69": {
     "id": "zxxgldn",
-    "emails": [
-      "aslan77aziza@mail.ru",
-      "raimbek042@gmail.com",
-      "belyugenev@mail.ru",
-      "inzhener.pto@vkdevgroup.kz",
-      "eng.pto2@vkdevgroup.kz",
-      "rizatkimadij@gmail.com",
-      "pom.pto@vkdevgroup.kz",
-      "pom2_pto@vkdevgroup.kz",
-      "vk.pto.42@vkdevgroup.kz",
-      "t7453845@gmail.com",
-      "inzhener61@mail.ru",
-      "e.makazhanov_eu@vkdevgroup.kz",
-      "b.mashut_eu@vkdevgroup.kz",
-      "ersanatnurlanuly@gmail.com",
-      "ongarbaevmuhammeddiar@gmail.com",
-      "vk.pto30@vkdevgroup.kz",
-      "seytbekakzhol@gmail.com",
-      "inzhener.pto.nurlizhol@vkdevgroup.kz",
-      "amanserikov66@gmail.com",
-      "ko6t6i6k@gmail.com",
-      "vk.geodezist3@vkdevgroup.kz",
-      "temirkanovabai20@gmail.com",
-      "nkhimeldin@gmail.com",
-      "yushkosaveli@gmail.com"
+    "people": [
+      {
+        "email": "aslan77aziza@mail.ru",
+        "name": "Аскаргазулы Аслан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "raimbek042@gmail.com",
+        "name": "Базарханов Райымбек",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "belyugenev@mail.ru",
+        "name": "Белюгенев Асылбек",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "inzhener.pto@vkdevgroup.kz",
+        "name": "Воденников Алексей",
+        "department": "ПТО"
+      },
+      {
+        "email": "eng.pto2@vkdevgroup.kz",
+        "name": "Губарева Юлия",
+        "department": "ПТО"
+      },
+      {
+        "email": "rizatkimadij@gmail.com",
+        "name": "Жанатулы Ризат",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "pom.pto@vkdevgroup.kz",
+        "name": "Жанузакова Алтынай",
+        "department": "ПТО"
+      },
+      {
+        "email": "pom2_pto@vkdevgroup.kz",
+        "name": "Иванникова Валентина",
+        "department": "ПТО"
+      },
+      {
+        "email": "vk.pto.42@vkdevgroup.kz",
+        "name": "Карабекова Жупар",
+        "department": "ПТО"
+      },
+      {
+        "email": "t7453845@gmail.com",
+        "name": "Карсыбеков Нурали",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "inzhener61@mail.ru",
+        "name": "Кашкынбаев Талгат",
+        "department": "Авангард"
+      },
+      {
+        "email": "e.makazhanov_eu@vkdevgroup.kz",
+        "name": "Макажанов Ержан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "b.mashut_eu@vkdevgroup.kz",
+        "name": "Масхут Болатхан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "ersanatnurlanuly@gmail.com",
+        "name": "Нурланулы Ерсанат",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "ongarbaevmuhammeddiar@gmail.com",
+        "name": "Оңғарбаев Мұхаммеддияр",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "vk.pto30@vkdevgroup.kz",
+        "name": "Расщупкин Игорь",
+        "department": "ПТО"
+      },
+      {
+        "email": "seytbekakzhol@gmail.com",
+        "name": "Сейтбек Акжол",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "inzhener.pto.nurlizhol@vkdevgroup.kz",
+        "name": "Семенова Влада",
+        "department": "ПТО"
+      },
+      {
+        "email": "amanserikov66@gmail.com",
+        "name": "Сериков Аман",
+        "department": "Фасад"
+      },
+      {
+        "email": "ko6t6i6k@gmail.com",
+        "name": "Страшко Никита",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "vk.geodezist3@vkdevgroup.kz",
+        "name": "Ташенов Айбат",
+        "department": "Геодезия"
+      },
+      {
+        "email": "temirkanovabai20@gmail.com",
+        "name": "Темирканов Абай",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "nkhimeldin@gmail.com",
+        "name": "Химелдин Нурсултан",
+        "department": "Фасад"
+      },
+      {
+        "email": "yushkosaveli@gmail.com",
+        "name": "Юшко Савелий",
+        "department": "НЖЗ"
+      }
     ]
   },
   "Жилой дом поз.72": {
     "id": "bqqlymg",
-    "emails": [
-      "aslan77aziza@mail.ru",
-      "raimbek042@gmail.com",
-      "belyugenev@mail.ru",
-      "inzhener.pto@vkdevgroup.kz",
-      "eng.pto2@vkdevgroup.kz",
-      "rizatkimadij@gmail.com",
-      "pom.pto@vkdevgroup.kz",
-      "pom2_pto@vkdevgroup.kz",
-      "vk.pto.42@vkdevgroup.kz",
-      "t7453845@gmail.com",
-      "inzhener61@mail.ru",
-      "e.makazhanov_eu@vkdevgroup.kz",
-      "b.mashut_eu@vkdevgroup.kz",
-      "ersanatnurlanuly@gmail.com",
-      "ongarbaevmuhammeddiar@gmail.com",
-      "vk.pto30@vkdevgroup.kz",
-      "seytbekakzhol@gmail.com",
-      "inzhener.pto.nurlizhol@vkdevgroup.kz",
-      "amanserikov66@gmail.com",
-      "ko6t6i6k@gmail.com",
-      "vk.geodezist3@vkdevgroup.kz",
-      "temirkanovabai20@gmail.com",
-      "nkhimeldin@gmail.com",
-      "yushkosaveli@gmail.com"
+    "people": [
+      {
+        "email": "aslan77aziza@mail.ru",
+        "name": "Аскаргазулы Аслан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "raimbek042@gmail.com",
+        "name": "Базарханов Райымбек",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "belyugenev@mail.ru",
+        "name": "Белюгенев Асылбек",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "inzhener.pto@vkdevgroup.kz",
+        "name": "Воденников Алексей",
+        "department": "ПТО"
+      },
+      {
+        "email": "eng.pto2@vkdevgroup.kz",
+        "name": "Губарева Юлия",
+        "department": "ПТО"
+      },
+      {
+        "email": "rizatkimadij@gmail.com",
+        "name": "Жанатулы Ризат",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "pom.pto@vkdevgroup.kz",
+        "name": "Жанузакова Алтынай",
+        "department": "ПТО"
+      },
+      {
+        "email": "pom2_pto@vkdevgroup.kz",
+        "name": "Иванникова Валентина",
+        "department": "ПТО"
+      },
+      {
+        "email": "vk.pto.42@vkdevgroup.kz",
+        "name": "Карабекова Жупар",
+        "department": "ПТО"
+      },
+      {
+        "email": "t7453845@gmail.com",
+        "name": "Карсыбеков Нурали",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "inzhener61@mail.ru",
+        "name": "Кашкынбаев Талгат",
+        "department": "Авангард"
+      },
+      {
+        "email": "e.makazhanov_eu@vkdevgroup.kz",
+        "name": "Макажанов Ержан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "b.mashut_eu@vkdevgroup.kz",
+        "name": "Масхут Болатхан",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "ersanatnurlanuly@gmail.com",
+        "name": "Нурланулы Ерсанат",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "ongarbaevmuhammeddiar@gmail.com",
+        "name": "Оңғарбаев Мұхаммеддияр",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "vk.pto30@vkdevgroup.kz",
+        "name": "Расщупкин Игорь",
+        "department": "ПТО"
+      },
+      {
+        "email": "seytbekakzhol@gmail.com",
+        "name": "Сейтбек Акжол",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "inzhener.pto.nurlizhol@vkdevgroup.kz",
+        "name": "Семенова Влада",
+        "department": "ПТО"
+      },
+      {
+        "email": "amanserikov66@gmail.com",
+        "name": "Сериков Аман",
+        "department": "Фасад"
+      },
+      {
+        "email": "ko6t6i6k@gmail.com",
+        "name": "Страшко Никита",
+        "department": "НЖЗ"
+      },
+      {
+        "email": "vk.geodezist3@vkdevgroup.kz",
+        "name": "Ташенов Айбат",
+        "department": "Геодезия"
+      },
+      {
+        "email": "temirkanovabai20@gmail.com",
+        "name": "Темирканов Абай",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "nkhimeldin@gmail.com",
+        "name": "Химелдин Нурсултан",
+        "department": "Фасад"
+      },
+      {
+        "email": "yushkosaveli@gmail.com",
+        "name": "Юшко Савелий",
+        "department": "НЖЗ"
+      }
     ]
   },
   "КОС": {
     "id": "domqeld",
-    "emails": [
-      "stepanenkomikhail0@gmail.com"
+    "people": [
+      {
+        "email": "stepanenkomikhail0@gmail.com",
+        "name": "",
+        "department": ""
+      }
     ]
   },
   "Лицей": {
     "id": "aqqbeny",
-    "emails": [
-      "f.bayahmetov_eu@vkdevgroup.kz",
-      "belyugenev@mail.ru",
-      "temirkanovabai20@gmail.com"
+    "people": [
+      {
+        "email": "f.bayahmetov_eu@vkdevgroup.kz",
+        "name": "Баяхметов Фархат",
+        "department": "Лицей",
+        "chief": true
+      },
+      {
+        "email": "belyugenev@mail.ru",
+        "name": "Белюгенев Асылбек",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "temirkanovabai20@gmail.com",
+        "name": "Темирканов Абай",
+        "department": "ОГЭ"
+      }
     ]
   },
   "Нурлы Жол 4": {
     "id": "kqqwbxo",
-    "emails": [
-      "adamenko24051991@gmail.com",
-      "eng.pto2@vkdevgroup.kz",
-      "pom.pto@vkdevgroup.kz",
-      "pers11051979@gmail.com",
-      "vk.geodezist3@vkdevgroup.kz",
-      "temirkanovabai20@gmail.com",
-      "zesov97@mail.ru"
+    "people": [
+      {
+        "email": "adamenko24051991@gmail.com",
+        "name": "Адаменко Олег",
+        "department": "НЖ4"
+      },
+      {
+        "email": "eng.pto2@vkdevgroup.kz",
+        "name": "Губарева Юлия",
+        "department": "ПТО"
+      },
+      {
+        "email": "pom.pto@vkdevgroup.kz",
+        "name": "Жанузакова Алтынай",
+        "department": "ПТО"
+      },
+      {
+        "email": "pers11051979@gmail.com",
+        "name": "Першин Александр",
+        "department": "НЖ4"
+      },
+      {
+        "email": "vk.geodezist3@vkdevgroup.kz",
+        "name": "Ташенов Айбат",
+        "department": "Геодезия"
+      },
+      {
+        "email": "temirkanovabai20@gmail.com",
+        "name": "Темирканов Абай",
+        "department": "ОГЭ"
+      }
     ]
   },
   "Нурлы Жол 5": {
     "id": "xmmokgl",
-    "emails": [
-      "k.alinov@vkdevgroup.kz",
-      "akhmetov-04@internet.ru",
-      "eng.pto2@vkdevgroup.kz",
-      "pom.pto@vkdevgroup.kz",
-      "mitok.2016@gmail.com",
-      "vk.geodezist3@vkdevgroup.kz",
-      "temirkanovabai20@gmail.com"
+    "people": [
+      {
+        "email": "zesov97@mail.ru",
+        "name": "Токтаров Султан",
+        "department": "НЖ5"
+      },
+      {
+        "email": "k.alinov@vkdevgroup.kz",
+        "name": "Алинов Куаныш",
+        "department": "НЖ5"
+      },
+      {
+        "email": "akhmetov-04@internet.ru",
+        "name": "Ахметов Азамат",
+        "department": "НЖ5"
+      },
+      {
+        "email": "eng.pto2@vkdevgroup.kz",
+        "name": "Губарева Юлия",
+        "department": "ПТО"
+      },
+      {
+        "email": "pom.pto@vkdevgroup.kz",
+        "name": "Жанузакова Алтынай",
+        "department": "ПТО"
+      },
+      {
+        "email": "mitok.2016@gmail.com",
+        "name": "",
+        "department": ""
+      },
+      {
+        "email": "vk.geodezist3@vkdevgroup.kz",
+        "name": "Ташенов Айбат",
+        "department": "Геодезия"
+      },
+      {
+        "email": "temirkanovabai20@gmail.com",
+        "name": "Темирканов Абай",
+        "department": "ОГЭ"
+      }
     ]
   },
   "Приёмка-передача квартир": {
     "id": "kqzdzqm",
-    "emails": []
+    "people": []
   },
   "Спорт 2": {
     "id": "ymmjpkd",
-    "emails": [
-      "inzhener.pto@vkdevgroup.kz",
-      "eng.pto2@vkdevgroup.kz",
-      "pom2_pto@vkdevgroup.kz",
-      "vk.master@vkdevgroup.kz",
-      "salauatsamatov84@gmail.com",
-      "vk.geodezist3@vkdevgroup.kz",
-      "temirkanovabai20@gmail.com"
+    "people": [
+      {
+        "email": "eng.pto2@vkdevgroup.kz",
+        "name": "Губарева Юлия",
+        "department": "ПТО"
+      },
+      {
+        "email": "pom2_pto@vkdevgroup.kz",
+        "name": "Иванникова Валентина",
+        "department": "ПТО"
+      },
+      {
+        "email": "inzhener.pto@vkdevgroup.kz",
+        "name": "Воденников Алексей",
+        "department": "ПТО"
+      },
+      {
+        "email": "vk.master@vkdevgroup.kz",
+        "name": "Нуксарин Саятжан",
+        "department": "СПОРТ"
+      },
+      {
+        "email": "salauatsamatov84@gmail.com",
+        "name": "Саматов Салауат",
+        "department": "СПОРТ"
+      },
+      {
+        "email": "vk.geodezist3@vkdevgroup.kz",
+        "name": "Ташенов Айбат",
+        "department": "Геодезия"
+      },
+      {
+        "email": "temirkanovabai20@gmail.com",
+        "name": "Темирканов Абай",
+        "department": "ОГЭ"
+      }
     ]
   },
   "Транспортная развязка": {
     "id": "lmwjgng",
-    "emails": [
-      "nach.razv@vkdevgroup.kz",
-      "miras_rull@mail.ru",
-      "manarbekovanuar242@gmail.com",
-      "anastasiamiller905@gmail.com",
-      "abai.saparov@gmail.com",
-      "toktarkhanov.askhat@bk.ru",
-      "aigulbaygelenova@gmail.com",
-      "abilovashat85@gmail.com",
-      "kamalov.c994@mail.ru"
+    "people": [
+      {
+        "email": "nach.razv@vkdevgroup.kz",
+        "name": "Акимбеков Ришат",
+        "department": "Развязка",
+        "chief": true
+      },
+      {
+        "email": "miras_rull@mail.ru",
+        "name": "Зейнолданов Мирас Амангельдиевич",
+        "department": "Развязка"
+      },
+      {
+        "email": "manarbekovanuar242@gmail.com",
+        "name": "Манарбеков Ануар Манарбекович",
+        "department": "Развязка"
+      },
+      {
+        "email": "anastasiamiller905@gmail.com",
+        "name": "Миллер Анастасия Александровна",
+        "department": "Развязка"
+      },
+      {
+        "email": "abai.saparov@gmail.com",
+        "name": "Сапаров Абай",
+        "department": "ПТО"
+      },
+      {
+        "email": "toktarkhanov.askhat@bk.ru",
+        "name": "Токтарханов Асхат Нурланулы",
+        "department": "Развязка"
+      },
+      {
+        "email": "aigulbaygelenova@gmail.com",
+        "name": "Тусипов Асет Рамазанович",
+        "department": "Развязка"
+      },
+      {
+        "email": "vk.pto31@vkdevgroup.kz",
+        "name": "Гончар Павел",
+        "department": "ПТО"
+      },
+      {
+        "email": "abilovashat85@gmail.com",
+        "name": "",
+        "department": "Развязка"
+      },
+      {
+        "email": "kamalov.c994@mail.ru",
+        "name": "",
+        "department": "Развязка"
+      }
     ]
   },
   "Хоккейный модуль": {
     "id": "jqqbbom",
-    "emails": [
-      "k.alinov@vkdevgroup.kz",
-      "akhmetov-04@internet.ru",
-      "inzhener.pto@vkdevgroup.kz",
-      "inzhener61@mail.ru",
-      "mitok.2016@gmail.com",
-      "vk.geodezist3@vkdevgroup.kz",
-      "temirkanovabai20@gmail.com"
+    "people": [
+      {
+        "email": "k.alinov@vkdevgroup.kz",
+        "name": "Алинов Куаныш",
+        "department": "Каток"
+      },
+      {
+        "email": "akhmetov-04@internet.ru",
+        "name": "Ахметов Азамат",
+        "department": "Каток"
+      },
+      {
+        "email": "inzhener.pto@vkdevgroup.kz",
+        "name": "Воденников Алексей",
+        "department": "ПТО"
+      },
+      {
+        "email": "inzhener61@mail.ru",
+        "name": "Кашкынбаев Талгат",
+        "department": "Авангард"
+      },
+      {
+        "email": "mitok.2016@gmail.com",
+        "name": "",
+        "department": ""
+      },
+      {
+        "email": "vk.geodezist3@vkdevgroup.kz",
+        "name": "Ташенов Айбат",
+        "department": "Геодезия"
+      },
+      {
+        "email": "temirkanovabai20@gmail.com",
+        "name": "Темирканов Абай",
+        "department": "ОГЭ"
+      }
     ]
   },
   "Экополис": {
     "id": "nggzagm",
-    "emails": [
-      "vk.pto31@vkdevgroup.kz",
-      "ilasdujsen113@gmail.com",
-      "inzhener61@mail.ru",
-      "e.makazhanov_eu@vkdevgroup.kz",
-      "b.mashut_eu@vkdevgroup.kz",
-      "baumakh@mail.ru",
-      "vk.geodezist3@vkdevgroup.kz",
-      "temirkanovabai20@gmail.com",
-      "aleksejtimcenko440@gmail.com",
-      "nach.ovvk@vkdevgroup.kz"
+    "people": [
+      {
+        "email": "ilasdujsen113@gmail.com",
+        "name": "Дуйсен Ильяс",
+        "department": "Экополис"
+      },
+      {
+        "email": "inzhener61@mail.ru",
+        "name": "Кашкынбаев Талгат",
+        "department": "Авангард"
+      },
+      {
+        "email": "baumakh@mail.ru",
+        "name": "Махметов Бауржан",
+        "department": "Экополис"
+      },
+      {
+        "email": "vk.pto31@vkdevgroup.kz",
+        "name": "Гончар Павел",
+        "department": "ПТО"
+      },
+      {
+        "email": "vk.geodezist3@vkdevgroup.kz",
+        "name": "Ташенов Айбат",
+        "department": "Геодезия"
+      },
+      {
+        "email": "temirkanovabai20@gmail.com",
+        "name": "Темирканов Абай",
+        "department": "ОГЭ"
+      },
+      {
+        "email": "aleksejtimcenko440@gmail.com",
+        "name": "Тимченко Алексей",
+        "department": "Экополис"
+      },
+      {
+        "email": "nach.ovvk@vkdevgroup.kz",
+        "name": "Урумбаев Аманжол",
+        "department": "ОВ, ВК"
+      }
     ]
   }
 }
