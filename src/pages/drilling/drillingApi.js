@@ -78,7 +78,7 @@ export const fmtDue = (d) => (d ? String(d).split("-").reverse().join(".") : "")
 export const todayIso = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Almaty" });
 
 export const UNITS = { drill: "шт", cut: "м.п." };
-export const WORK_LABELS = { drill: "Сверление", cut: "Резка" };
+export const WORK_LABELS = { drill: "Бурение", cut: "Резка" };
 export const fmtNum = (n) => String(n).replace(".", ",");
 
 // Позиция в справочнике иногда уже «поз.56» — второе «поз.» не добавляем (как на сервере).

@@ -54,7 +54,7 @@ async function buildRegistryXlsx({ rows, totals }) {
       dueDate: r.dueDate ? r.dueDate.split('-').reverse().join('.') + (r.overdue ? ' (просрочена)' : '') : '',
       acceptedAt: r.acceptedAt ? fmtDateTime(r.acceptedAt) : '',
       status: STATUS[r.status] || r.status,
-      work: r.workType === 'drill' ? 'Сверление' : 'Резка',
+      work: r.workType === 'drill' ? 'Бурение' : 'Резка',
       diameterMm: r.diameterMm ?? '',
       thicknessCm: r.thicknessCm ?? '',
       factQuantity: r.doneAt ? r.factQuantity : '', // пусто, пока строка не отмечена

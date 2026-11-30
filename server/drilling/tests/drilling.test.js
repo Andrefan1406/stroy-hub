@@ -58,7 +58,7 @@ test('числа: запятая и точка равнозначны, один 
   assert.equal(parseNumber('5', { integer: true }), 5);
 });
 
-test('валидация строк: сверление — целые шт и диаметр, резка — длина и толщина', () => {
+test('валидация строк: бурение — целые шт и диаметр, резка — длина и толщина', () => {
   assert.equal(validateItems([drill, cut]).ok, true);
   assert.equal(validateItems([{ ...drill, quantity: '5,5' }]).ok, false);
   assert.equal(validateItems([{ ...drill, diameterMm: '10,5' }]).ok, false);
@@ -398,7 +398,7 @@ test('«поз.» не дублируется: «поз.56» остаётся «
 test('список: коротко показывает состав работ (чтобы не открывать каждую заявку)', () => {
   const id = make([drill, cut]);
   const row = svc.listRequests('init@x.kz', 'mine', false).find((r) => r.id === id);
-  assert.deepEqual(row.works, ['Сверление Ø 100 мм — 5 шт, кирпич', 'Резка, толщина 20,5 см — 11,5 м.п., бетон']);
+  assert.deepEqual(row.works, ['Бурение Ø 100 мм — 5 шт, кирпич', 'Резка, толщина 20,5 см — 11,5 м.п., бетон']);
   assert.equal(row.itemsCount, 2);
 });
 

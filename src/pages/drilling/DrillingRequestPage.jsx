@@ -14,7 +14,7 @@ import { createRequest, fetchMe, fetchRequest, localFileProblem, restartRequest,
 
 const OBJECTS = Object.keys(objectPositionOptions);
 const MATERIALS = ["кирпич", "бетон"];
-const WORKS = [{ value: "drill", label: "Сверление" }, { value: "cut", label: "Резка" }];
+const WORKS = [{ value: "drill", label: "Бурение" }, { value: "cut", label: "Резка" }];
 
 const emptyRow = () => ({ object: "", position: "", workType: "", material: "", diameterMm: "", thicknessCm: "", quantity: "", reason: "" });
 
