@@ -49,7 +49,7 @@ const upload = (email, id, name, body) => fetch(url(`/requests/${id}/attachments
   method: 'POST', headers: { ...auth(email), 'content-type': 'application/octet-stream' }, body,
 });
 const json = async (res) => ({ status: res.status, body: await res.json().catch(() => ({})) });
-const drill = { object: 'Брик таун 2', position: 'пятно I', workType: 'drill', material: 'кирпич', diameterMm: '100', quantity: '5', reason: '' };
+const drill = { object: 'Брик таун 2', position: 'пятно I', workType: 'drill', material: 'кирпич', diameterMm: '100', quantity: '5', reason: 'под ОВ' };
 const make = (by = 'author@x.kz') => svc.createRequest(by, [drill], { dueDate: '2099-01-31' });
 const filesIn = () => (fs.existsSync(path.join(dir, 'drilling-files')) ? fs.readdirSync(path.join(dir, 'drilling-files')) : []);
 

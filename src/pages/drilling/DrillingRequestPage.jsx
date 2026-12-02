@@ -43,6 +43,7 @@ function rowErrors(r) {
   if (!r.position) e.position = "Выберите позицию";
   if (!r.workType) e.workType = "Выберите вид работ";
   if (!r.material) e.material = "Выберите материал";
+  if (!r.reason.trim()) e.reason = "Укажите причину / комментарий";
   const drill = r.workType === "drill";
   if (r.workType) {
     const ok = drill ? INT_RE.test(r.quantity) : DEC_RE.test(r.quantity);
@@ -215,8 +216,8 @@ const DrillingRequestPage = () => {
                 )}
 
                 <div className={css.group}>
-                  <Field label="Причина / комментарий" optional htmlFor={idOf("reason")}>
-                    <textarea id={idOf("reason")} className={css.textarea} rows={3} maxLength={500} value={row.reason}
+                  <Field label="Причина / комментарий" required htmlFor={idOf("reason")} error={errs.reason} errorId={`${idOf("reason")}-err`}>
+                    <textarea id={idOf("reason")} className={`${css.textarea} ${errs.reason ? css.inputError : ""}`} rows={3} maxLength={500} value={row.reason}
                       onChange={(e) => setField(index, "reason", e.target.value)} placeholder="Например: для ливневой канализации, отсутствует в проекте" />
                   </Field>
                 </div>

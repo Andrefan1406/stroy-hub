@@ -57,6 +57,7 @@ function validateItem(raw, index) {
   }
 
   const reason = String(raw.reason || '').trim();
+  if (!reason) return err('укажите причину / комментарий');
   if (reason.length > MAX_REASON) return err(`причина длиннее ${MAX_REASON} символов`);
 
   return {

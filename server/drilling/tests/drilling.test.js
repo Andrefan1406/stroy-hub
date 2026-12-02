@@ -60,6 +60,8 @@ test('числа: запятая и точка равнозначны, один 
 
 test('валидация строк: бурение — целые шт и диаметр, резка — длина и толщина', () => {
   assert.equal(validateItems([drill, cut]).ok, true);
+  assert.equal(validateItems([{ ...drill, reason: '' }]).ok, false, 'причина / комментарий обязательны');
+  assert.equal(validateItems([{ ...cut, reason: '   ' }]).ok, false, 'пробелы вместо причины не считаются');
   assert.equal(validateItems([{ ...drill, quantity: '5,5' }]).ok, false);
   assert.equal(validateItems([{ ...drill, diameterMm: '10,5' }]).ok, false);
   assert.equal(validateItems([{ ...cut, quantity: '1,25' }]).ok, false);

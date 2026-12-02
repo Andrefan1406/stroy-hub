@@ -65,7 +65,7 @@ async function pdfFile(sizes) {
 const upload = (id, name, body) => fetch(url(`/requests/${id}/attachments?name=${encodeURIComponent(name)}`), {
   method: 'POST', headers: { ...auth('author@x.kz'), 'content-type': 'application/octet-stream' }, body,
 });
-const drill = { object: 'Брик таун 2', position: 'пятно I', workType: 'drill', material: 'кирпич', diameterMm: '100', quantity: '12', reason: '' };
+const drill = { object: 'Брик таун 2', position: 'пятно I', workType: 'drill', material: 'кирпич', diameterMm: '100', quantity: '12', reason: 'под ОВ' };
 
 test('PDF: форма + вложения, все листы А4 книжные, альбомные вложения поворачиваются', async () => {
   const id = svc.createRequest('author@x.kz', [drill], { dueDate: '2099-01-31' });
