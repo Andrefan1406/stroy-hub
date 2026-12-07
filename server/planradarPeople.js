@@ -3,8 +3,9 @@
 //
 // Хранится в SQLite (planradar_projects / planradar_people / planradar_assignments,
 // см. server/db.js) и правится главным админом в /admin/planradar-people — без
-// деплоя. При первом запуске таблицы один раз заполняются из
-// scripts/planradar/projects.json (после этого файл не читается). Список объектов
+// деплоя. Таблицы один раз заполнились из scripts/planradar/projects.json
+// (флаг в app_settings); файл из репозитория удалён — заполнение из JSON
+// (PLANRADAR_PROJECTS_FILE) осталось для тестов и новой пустой базы. Список объектов
 // (название и id) сервер сам берёт из PlanRadar (applyProjectList); привязки
 // хранятся по id объекта, поэтому переименование в PlanRadar их не ломает.
 const fs = require('fs');

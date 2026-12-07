@@ -349,7 +349,7 @@ CREATE TABLE IF NOT EXISTS planradar_overdue_silo (
 -- Справочник PlanRadar: какие сотрудники закреплены за какими объектами
 -- (server/planradarPeople.js, правится в /admin/planradar-people). ПОСТОЯННЫЕ
 -- таблицы: это решения администратора. Один раз заполняются из
--- scripts/planradar/projects.json (флаг planradar_people_seeded в app_settings).
+-- бывшего scripts/planradar/projects.json (флаг planradar_people_seeded в app_settings).
 -- planradar_projects — объекты PlanRadar; список обновляется из API, объект,
 -- которого там больше нет, не удаляется, а получает active = 0 (привязки к нему
 -- скрыты и вернутся, если объект вернётся). Привязка — по id, не по названию.
