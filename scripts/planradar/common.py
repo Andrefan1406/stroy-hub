@@ -1,5 +1,4 @@
-"""Общее для скриптов PlanRadar: ключи из .env, запросы к API, справочник объектов."""
-import json
+"""Общее для скриптов PlanRadar: ключи из .env, запросы к API, список объектов."""
 import os
 import time
 from datetime import datetime
@@ -10,7 +9,6 @@ import requests
 BASE = "https://www.planradar.com"
 API = f"{BASE}/api"
 HERE = Path(__file__).resolve().parent
-PROJECTS_FILE = HERE / "projects.json"  # справочник: название объекта -> {id в PlanRadar, emails закреплённых}
 
 PAGESIZE = 500   # максимум по документации
 PAUSE = 2.5      # лимит API: 30 запросов/мин на аккаунт
@@ -82,11 +80,17 @@ def to_date(value):
 
 
 def load_projects():
-    """Справочник {название: {"id": ..., "people": [{email, name, department, chief}]}} из projects.json
-    (у старых записей вместо `people` — список `emails`)."""
-    if not PROJECTS_FILE.exists():
-        raise SystemExit("Нет projects.json. Создайте справочник: python scripts/planradar/update_projects.py")
-    return json.loads(PROJECTS_FILE.read_text(encoding="utf-8"))
+    """Объекты из PlanRadar: {название: {"id": ...}}. Закреплённые за объектами
+    сотрудники хранятся на сервере (админка /admin/planradar-people), скриптам не нужны."""
+    r = requests.get(f"{API}/v2/{CUSTOMER_ID}/projects/my_projects", headers=HEADERS, timeout=60)
+    check(r)
+    projects = {}
+    for pr in r.json().get("data", []):
+        name = (attr(pr, "name") or str(pr["id"])).strip()
+        if name in projects:  # одинаковые названия — различаем по id
+            name = f"{name} ({pr['id']})"
+        projects[name] = {"id": str(pr["id"])}
+    return dict(sorted(projects.items(), key=lambda kv: kv[0].lower()))
 
 
 def resolve_project(query):
@@ -101,7 +105,7 @@ def resolve_project(query):
         name, info = next(iter(found.items()))
         return name, info["id"]
     if not found:
-        raise SystemExit(f"Объект «{query}» не найден в projects.json. Объекты:\n" + format_projects(projects))
+        raise SystemExit(f"Объект «{query}» не найден в PlanRadar. Объекты:\n" + format_projects(projects))
     raise SystemExit(f"«{query}» подходит к нескольким объектам, уточните:\n" + format_projects(found))
 
 

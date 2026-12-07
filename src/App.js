@@ -52,6 +52,7 @@ import TelegramMiniApp, { TelegramMiniAppRoute } from "./pages/rides/TelegramMin
 import FinancingPlanDashboardPage from "./pages/FinancingPlanDashboardPage";
 import FinancingResyncAdminPage from "./pages/FinancingResyncAdminPage";
 import PlanradarExportAdminPage from "./pages/PlanradarExportAdminPage";
+import PlanradarPeopleAdminPage from "./pages/PlanradarPeopleAdminPage";
 import DrillingRequestPage from "./pages/drilling/DrillingRequestPage";
 import DrillingRequestsPage from "./pages/drilling/DrillingRequestsPage";
 import DrillingRequestDetailPage from "./pages/drilling/DrillingRequestDetailPage";
@@ -420,6 +421,16 @@ const App = () => {
             <Protected>
               <AdminRoute extraEmails={PLANRADAR_REPORT_EMAILS}>
                 <PlanradarExportAdminPage />
+              </AdminRoute>
+            </Protected>
+          }
+        />
+        <Route
+          path="/admin/planradar-people"
+          element={
+            <Protected>
+              <AdminRoute>
+                <PlanradarPeopleAdminPage />
               </AdminRoute>
             </Protected>
           }

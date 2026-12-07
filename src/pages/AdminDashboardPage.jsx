@@ -80,6 +80,12 @@ const SECTIONS = [
     path: "/admin/planradar-export",
     color: "#0b7285",
   },
+  {
+    title: "Сотрудники PlanRadar",
+    description: "Кто за какими объектами закреплён: по этому списку закрывается подача заявок из-за просроченных замечаний",
+    path: "/admin/planradar-people",
+    color: "#c2410c",
+  },
 ];
 
 const AdminDashboardPage = () => {

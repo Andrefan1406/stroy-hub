@@ -19,6 +19,9 @@ fs.writeFileSync(process.env.PLANRADAR_PROJECTS_FILE, JSON.stringify({
   'Лицей': { id: 'lic', emails: [] },
   'КОС': { id: 'kos', emails: [] },
 }));
+// справочник объектов живёт в SQLite (заполняется из projects.json) — своя временная база
+process.env.CONCRETE_DATA_DIR = dir;
+require('./db').initSchema();
 
 const { startExport, filterByPeriod, almatyDate, deadlineOf, STATUS_NAMES, imageInfo, classifyPhoto } = require('./planradarExport');
 

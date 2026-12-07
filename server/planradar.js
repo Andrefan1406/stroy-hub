@@ -1,6 +1,6 @@
 // Блокировка заявок на технику и бетон из-за просроченных замечаний в
-// PlanRadar. Работает по справочнику scripts/planradar/projects.json
-// (объект -> id в PlanRadar и emails закреплённых за ним сотрудников):
+// PlanRadar. Работает по справочнику server/planradarPeople.js (объект ->
+// закреплённые сотрудники; правится в админке /admin/planradar-people):
 // пока по объекту есть незакрытые замечания, срок которых истёк три дня
 // назад и раньше, закреплённым за ним сотрудникам подача заявок закрыта, а в
 // сообщении названы объекты и число замечаний («Жилой дом поз.63 — 5 шт.»).
@@ -12,15 +12,14 @@
 // объекту — лежит в planradar_overdue и переживает рестарт; пока первый
 // опрос не завершился (или PlanRadar недоступен), блокировки нет (fail-open).
 // Нужны PLANRADAR_API_KEY и PLANRADAR_CUSTOMER_ID в .env / на хостинге.
-const fs = require('fs');
-const path = require('path');
 const express = require('express');
 const cron = require('node-cron');
 const { getWriteDb } = require('./db');
 const { requireAdmin } = require('./adminAuth');
+const people = require('./planradarPeople');
+const { SPECIAL_DEPARTMENTS, siloOfDepartment, loadProjects, normalizeEmail } = people;
 
 const API_BASE = 'https://www.planradar.com/api';
-const PROJECTS_FILE = process.env.PLANRADAR_PROJECTS_FILE || path.join(__dirname, '..', 'scripts', 'planradar', 'projects.json');
 const CRON_SCHEDULE = process.env.PLANRADAR_SYNC_CRON || '0 * * * *';
 const TIMEZONE = 'Asia/Almaty';
 
@@ -32,7 +31,6 @@ const PAUSE_MS = 2500; // лимит API — 30 запросов в минуту
 const pauseMs = () => (process.env.PLANRADAR_SYNC_PAUSE_MS !== undefined ? Number(process.env.PLANRADAR_SYNC_PAUSE_MS) : PAUSE_MS); // в тестах — 0
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const normalizeEmail = (email) => String(email || '').trim().toLowerCase();
 
 // Сегодняшняя дата по времени Алматы, «YYYY-MM-DD».
 function todayAlmaty(now = new Date()) {
@@ -84,46 +82,7 @@ function countOverdue(tickets, today = todayAlmaty()) {
 // PlanRadar он есть), причём по человеку в целом, а не по объекту: если он
 // где-то в справочнике числится в особом отделе, то особый везде. Исполнитель,
 // которого нет в справочнике, и замечание без исполнителя — «общие».
-const SPECIAL_DEPARTMENTS = ['ОГЭ', 'Фасад', 'ОВ, ВК'];
-const deptKey = (s) => String(s || '').toLowerCase().replace(/[\s,.]+/g, '');
-const SPECIAL_BY_KEY = new Map(SPECIAL_DEPARTMENTS.map((d) => [deptKey(d), d]));
-const siloOfDepartment = (dept) => SPECIAL_BY_KEY.get(deptKey(dept)) || '';
-
-// Закреплённые за объектом: новый формат `people: [{ email, name, department, chief }]`
-// и/или старый `emails: [...]` (отдела нет — «общие»). Дубль по email склеивается:
-// пустое поле заполняется, особый отдел главнее общего.
-function parsePeople(v) {
-  const byEmail = new Map();
-  const add = (email, name, department, chief) => {
-    const e = normalizeEmail(email);
-    if (!e) return;
-    const rec = { email: e, name: String(name || '').trim(), department: String(department || '').trim(), chief: !!chief };
-    const prev = byEmail.get(e);
-    if (!prev) {
-      byEmail.set(e, rec);
-      return;
-    }
-    if (!prev.name) prev.name = rec.name;
-    if (!prev.department || (!siloOfDepartment(prev.department) && siloOfDepartment(rec.department))) prev.department = rec.department;
-    prev.chief = prev.chief || rec.chief;
-  };
-  for (const p of Array.isArray(v.people) ? v.people : []) add(p && p.email, p && p.name, p && p.department, p && p.chief);
-  for (const e of Array.isArray(v.emails) ? v.emails : []) add(e);
-  return [...byEmail.values()];
-}
-
-function loadProjects() {
-  try {
-    const raw = JSON.parse(fs.readFileSync(PROJECTS_FILE, 'utf8'));
-    return Object.entries(raw).map(([name, v]) => {
-      const people = parsePeople(v);
-      return { name, id: String(v.id), people, emails: people.map((p) => p.email) };
-    });
-  } catch (err) {
-    console.error('[planradar] не удалось прочитать справочник объектов:', err.message);
-    return [];
-  }
-}
+// Особые отделы и siloOfDepartment — в server/planradarPeople.js (там же справочник).
 
 // email → корзина человека ('' — общий). Считается по всему справочнику.
 function buildSiloMap(projects = loadProjects()) {
@@ -219,8 +178,10 @@ let refreshing = false;
 // одному объекту (в том числе не загрузился список пользователей, без
 // которого отдел исполнителя не определить) не стирает его прежние значения и
 // не мешает остальным.
-async function refreshOverdue() {
+// projectIds — опросить только эти объекты (после правки справочника), без — все.
+async function refreshOverdue({ projectIds } = {}) {
   if (refreshing) return { skipped: true };
+  const only = projectIds ? new Set(projectIds.map(String)) : null;
   refreshing = true;
   const db = getWriteDb();
   const upsertTotal = db.prepare(
@@ -248,7 +209,7 @@ async function refreshOverdue() {
     const projects = loadProjects();
     const siloMap = buildSiloMap(projects);
     const needMails = hasSpecial(siloMap); // особых отделов нет — исполнителей различать не нужно, лишних запросов не делаем
-    for (const project of projects.filter((p) => p.people.length)) {
+    for (const project of projects.filter((p) => p.people.length && (!only || only.has(p.id)))) {
       try {
         const tickets = await fetchOpenTickets(project.id);
         const mails = needMails ? await fetchUserMails(project.id) : new Map();
@@ -363,19 +324,118 @@ adminRouter.put('/block', (req, res) => {
   res.json(blockStatus());
 });
 
+// ---------- справочник сотрудников (только главный админ) ----------
+// Список объектов берётся из PlanRadar: новые появляются сами, названия
+// обновляются, пропавшие скрываются (см. applyProjectList).
+async function syncProjectList() {
+  const res = await fetch(`${API_BASE}/v2/${customerId()}/projects/my_projects`, { headers: planradarHeaders() });
+  if (!res.ok) throw new Error(`PlanRadar ${res.status}`);
+  const list = ((await res.json()).data || []).map((p) => ({ id: p.id, name: attr(p, 'name') }));
+  await sleep(pauseMs());
+  return people.applyProjectList(list);
+}
+
+// После правки справочника — в фоне перечитать затронутые объекты (или все,
+// если сменился особый отдел). Несколько правок подряд склеиваются в один опрос;
+// если идёт другой опрос — дождаться его.
+const REFRESH_DELAY_MS = 3000;
+let pendingRefresh = null; // null — нечего, 'all' — все объекты, иначе Set(id)
+let refreshTimer = null;
+function scheduleRefresh({ projectIds = [], all = false }) {
+  if (!process.env.PLANRADAR_API_KEY) return;
+  if (all || pendingRefresh === 'all') pendingRefresh = 'all';
+  else pendingRefresh = new Set([...(pendingRefresh || []), ...projectIds]);
+  if (pendingRefresh !== 'all' && !pendingRefresh.size) {
+    pendingRefresh = null;
+    return;
+  }
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(runPendingRefresh, REFRESH_DELAY_MS);
+}
+async function runPendingRefresh() {
+  if (refreshing) {
+    refreshTimer = setTimeout(runPendingRefresh, REFRESH_DELAY_MS);
+    return;
+  }
+  const target = pendingRefresh;
+  pendingRefresh = null;
+  if (!target) return;
+  try {
+    await refreshOverdue(target === 'all' ? {} : { projectIds: [...target] });
+  } catch (err) {
+    console.error('[planradar] опрос после правки справочника не удался:', err.message);
+  }
+}
+
+const directoryRouter = express.Router();
+directoryRouter.use(express.json());
+const sendDirectory = (res) => res.json(people.listDirectory());
+const sendError = (res, err) => {
+  if (err instanceof people.ValidationError) return res.status(400).json({ error: err.message });
+  console.error('[planradar] справочник:', err);
+  return res.status(500).json({ error: 'Не удалось сохранить справочник' });
+};
+directoryRouter.get('/people', (req, res) => sendDirectory(res));
+// :email — текущий адрес сотрудника; для нового — «new»
+directoryRouter.put('/people/:email', (req, res) => {
+  try {
+    const body = req.body || {};
+    const isNew = req.params.email === 'new';
+    const changed = people.savePerson({
+      originalEmail: isNew ? '' : req.params.email,
+      email: body.email,
+      name: body.name,
+      department: body.department,
+      projectIds: body.projectIds,
+    });
+    scheduleRefresh(changed);
+    sendDirectory(res);
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+directoryRouter.delete('/people/:email', (req, res) => {
+  try {
+    scheduleRefresh(people.deletePerson(req.params.email));
+    sendDirectory(res);
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+directoryRouter.post('/projects/sync', async (req, res) => {
+  try {
+    const result = await syncProjectList();
+    res.json({ ...result, ...people.listDirectory() });
+  } catch (err) {
+    res.status(502).json({ error: `Не удалось получить список объектов из PlanRadar: ${err.message}` });
+  }
+});
+adminRouter.use(directoryRouter);
+
+// Раз в час: список объектов, затем замечания. Сбой списка объектов опрос не отменяет.
+async function hourlySync() {
+  try {
+    await syncProjectList();
+  } catch (err) {
+    console.error('[planradar] список объектов не обновлён:', err.message);
+  }
+  await refreshOverdue();
+}
+
 function startPlanradarSync() {
+  people.ensureSeeded();
   if (!process.env.PLANRADAR_API_KEY) {
     console.log('[planradar] PLANRADAR_API_KEY не задан — блокировка по замечаниям выключена');
     return;
   }
-  refreshOverdue().catch((err) => console.error('[planradar] опрос не удался:', err.message));
+  hourlySync().catch((err) => console.error('[planradar] опрос не удался:', err.message));
   cron.schedule(CRON_SCHEDULE, () => {
-    refreshOverdue().catch((err) => console.error('[planradar] опрос не удался:', err.message));
+    hourlySync().catch((err) => console.error('[planradar] опрос не удался:', err.message));
   }, { timezone: TIMEZONE });
 }
 
 module.exports = {
-  checkRouter, adminRouter, startPlanradarSync, refreshOverdue, overdueForEmail,
+  checkRouter, adminRouter, startPlanradarSync, refreshOverdue, overdueForEmail, syncProjectList, scheduleRefresh,
   isBlockEnabled, setBlockEnabled, listBlockedUsers,
   loadProjects, attr, API_BASE, OPEN_STATUSES,
   countOverdue, ticketDeadline, daysBefore, todayAlmaty, OVERDUE_DAYS,

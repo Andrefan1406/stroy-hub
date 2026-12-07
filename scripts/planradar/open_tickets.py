@@ -1,8 +1,8 @@
 """Выгрузка просроченных незакрытых замечаний объекта PlanRadar в Excel и JSON.
 
 Запуск: python scripts/planradar/open_tickets.py "<объект>"
-Объект — название (можно частью) или id из projects.json. Без аргумента
-печатает список объектов. Справочник обновляется: update_projects.py.
+Объект — название (можно частью) или id объекта в PlanRadar. Без аргумента
+печатает список объектов.
 """
 import json
 import sys

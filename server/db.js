@@ -346,6 +346,33 @@ CREATE TABLE IF NOT EXISTS planradar_overdue_silo (
   PRIMARY KEY (project_id, silo)
 );
 
+-- Справочник PlanRadar: какие сотрудники закреплены за какими объектами
+-- (server/planradarPeople.js, правится в /admin/planradar-people). ПОСТОЯННЫЕ
+-- таблицы: это решения администратора. Один раз заполняются из
+-- scripts/planradar/projects.json (флаг planradar_people_seeded в app_settings).
+-- planradar_projects — объекты PlanRadar; список обновляется из API, объект,
+-- которого там больше нет, не удаляется, а получает active = 0 (привязки к нему
+-- скрыты и вернутся, если объект вернётся). Привязка — по id, не по названию.
+CREATE TABLE IF NOT EXISTS planradar_projects (
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  active     INTEGER NOT NULL DEFAULT 1,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+-- planradar_people — сотрудник: ФИО и отдел одни на все объекты (особый отдел —
+-- ОГЭ, Фасад, ОВ, ВК — действует на человека сразу везде).
+CREATE TABLE IF NOT EXISTS planradar_people (
+  email      TEXT PRIMARY KEY,
+  name       TEXT NOT NULL DEFAULT '',
+  department TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS planradar_assignments (
+  email      TEXT NOT NULL,
+  project_id TEXT NOT NULL,
+  PRIMARY KEY (email, project_id)
+);
+
 -- app_settings — переключатели администратора (key/value). Сейчас там
 -- 'planradar_block_enabled': включена ли блокировка заявок из-за PlanRadar.
 -- ПОСТОЯННОЕ хранилище, не пересоздаётся при синке.

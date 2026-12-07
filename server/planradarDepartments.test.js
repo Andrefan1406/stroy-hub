@@ -105,9 +105,12 @@ const rows = () => Object.fromEntries(
 
 test('справочник: новый и старый формат, дубли, отдел определяется без учёта регистра', () => {
   const projects = Object.fromEntries(loadProjects().map((p) => [p.name, p]));
-  assert.deepEqual(projects['Спорт 2'].people[0], { email: 'pto@x.kz', name: 'Пто Иван', department: 'ПТО', chief: false });
+  assert.deepEqual(projects['Спорт 2'].people.find((p) => p.email === 'pto@x.kz'), { email: 'pto@x.kz', name: 'Пто Иван', department: 'ПТО' });
   assert.ok(projects['Спорт 2'].emails.includes('pto@x.kz'), 'email приводится к нижнему регистру');
-  assert.deepEqual(projects['КОС'].people, [{ email: 'legacy@x.kz', name: '', department: '', chief: false }]);
+  assert.deepEqual(projects['КОС'].people, [{ email: 'legacy@x.kz', name: '', department: '' }]);
+  // ФИО и отдел — одни на человека: особый отдел с другого объекта главнее общего
+  assert.equal(projects['Спорт 2'].people.find((p) => p.email === 'mixed@x.kz').department, 'ОГЭ');
+  assert.equal(projects['Лицей'].people.find((p) => p.email === 'pto@x.kz').name, 'Пто Иван', 'ФИО с другого объекта');
   assert.equal(siloOfDepartment('огэ'), 'ОГЭ');
   assert.equal(siloOfDepartment(' ОВ,ВК '), 'ОВ, ВК', 'пробелы вокруг запятой не важны');
   assert.equal(siloOfDepartment('ПТО'), '');
@@ -174,8 +177,15 @@ test('сводка для админки считает по тем же пра�
 
 test('особых отделов в справочнике нет — список пользователей не запрашивается вовсе', async () => {
   mock.restoreAll();
-  const original = fs.readFileSync(process.env.PLANRADAR_PROJECTS_FILE, 'utf8');
-  fs.writeFileSync(process.env.PLANRADAR_PROJECTS_FILE, JSON.stringify({ 'КОС': { id: 'kos', emails: ['legacy@x.kz'] } }));
+  // справочник в базе: на время теста оставляем только КОС с «общим» сотрудником
+  const db = getWriteDb();
+  const saved = {
+    projects: db.prepare('SELECT * FROM planradar_projects').all(),
+    people: db.prepare('SELECT * FROM planradar_people').all(),
+    assignments: db.prepare('SELECT * FROM planradar_assignments').all(),
+  };
+  db.prepare("UPDATE planradar_projects SET active = 0 WHERE id <> 'kos'").run();
+  db.prepare("DELETE FROM planradar_people WHERE email <> 'legacy@x.kz'").run();
   const calls = installApi();
   try {
     const res = await runRefresh();
@@ -183,6 +193,11 @@ test('особых отделов в справочнике нет — спис�
     assert.equal(calls.filter((c) => /\/users/.test(c)).length, 0, 'лишних запросов к лимитированному API нет');
     assert.deepEqual(overdueForEmail('legacy@x.kz'), [{ project: 'КОС', count: 1 }]);
   } finally {
-    fs.writeFileSync(process.env.PLANRADAR_PROJECTS_FILE, original);
+    db.transaction(() => {
+      for (const t of ['planradar_projects', 'planradar_people', 'planradar_assignments']) db.prepare(`DELETE FROM ${t}`).run();
+      for (const r of saved.projects) db.prepare('INSERT INTO planradar_projects (id, name, active, updated_at) VALUES (?, ?, ?, ?)').run(r.id, r.name, r.active, r.updated_at);
+      for (const r of saved.people) db.prepare('INSERT INTO planradar_people (email, name, department, updated_at) VALUES (?, ?, ?, ?)').run(r.email, r.name, r.department, r.updated_at);
+      for (const r of saved.assignments) db.prepare('INSERT INTO planradar_assignments (email, project_id) VALUES (?, ?)').run(r.email, r.project_id);
+    })();
   }
 });
