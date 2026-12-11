@@ -59,6 +59,7 @@ import DrillingRequestDetailPage from "./pages/drilling/DrillingRequestDetailPag
 import AccountPage from "./pages/AccountPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import DrillingRegistryPage from "./pages/drilling/DrillingRegistryPage";
+import DrillingGuidePage from "./pages/drilling/DrillingGuidePage";
 import RestrictedUserGate from "./components/RestrictedUserGate";
 import { PLANRADAR_REPORT_EMAILS } from "./restrictedAccess";
 
@@ -412,6 +413,7 @@ const App = () => {
         <Route path="/drilling-request" element={<Protected><DrillingRequestPage /></Protected>} />
         <Route path="/drilling-request/:id/edit" element={<Protected><DrillingRequestPage /></Protected>} />
         <Route path="/account" element={<Protected><AccountPage /></Protected>} />
+        <Route path="/drilling-request/guide" element={<Protected><DrillingGuidePage /></Protected>} />
         <Route path="/drilling-registry" element={<Protected><DrillingRegistryPage /></Protected>} />
         <Route path="/drilling-requests" element={<Protected><DrillingRequestsPage /></Protected>} />
         <Route path="/drilling-requests/:id" element={<Protected><DrillingRequestDetailPage /></Protected>} />

@@ -139,14 +139,14 @@ const DrillingRequestPage = () => {
 
   return (
     <div className={css.page}>
-      <div className={css.content}>
+      <div className={`${css.content} ${styles.formContent}`}>
         <DrillingNav />
         <h1 className={css.title}>{editing ? `Заявка № ${id}: правка` : "Заявка на бурение и резку"}</h1>
         {submitBlock && <div className={styles.error} role="alert">{submitBlock}</div>}
         <p className={css.legend}><span className={css.required} aria-hidden="true">*</span> — обязательное поле.</p>
 
-        <form onSubmit={handleSubmit} noValidate>
-          <section className={css.card} aria-label="Срок исполнения">
+        <form onSubmit={handleSubmit} noValidate className={styles.compactForm}>
+          <section className={`${css.card} ${styles.dueCard}`} aria-label="Срок исполнения">
             <div className={css.cardHeader}><h2 className={css.cardTitle}>Срок исполнения</h2></div>
             <div className={css.group}>
               <Field label="Выполнить до" required htmlFor="dueDate" error={showErrors ? dueError : ""} errorId="dueDate-err">
@@ -163,7 +163,7 @@ const DrillingRequestPage = () => {
             const idOf = (n) => `d${index}-${n}`;
             const inputCls = (n) => `${css.input} ${errs[n] ? css.inputError : ""}`;
             return (
-              <section key={index} className={css.card}>
+              <section key={index} className={`${css.card} ${styles.rowCard}`}>
                 <div className={css.cardHeader}>
                   <h2 className={css.cardTitle}>{rows.length > 1 ? `Строка ${index + 1}` : "Работы"}</h2>
                   {rows.length > 1 && (
@@ -181,7 +181,7 @@ const DrillingRequestPage = () => {
                   </div>
                 </div>
 
-                <div className={css.group}>
+                <div className={`${css.group} ${styles.workGroup}`}>
                   <div className={styles.gridWork}>
                     <SelectField label="Вид работ" name="workType" id={idOf("workType")} required options={WORKS.map((w) => w.label)}
                       value={WORKS.find((w) => w.value === row.workType)?.label || ""}
@@ -192,7 +192,7 @@ const DrillingRequestPage = () => {
                 </div>
 
                 {(drill || cut) && (
-                  <div className={css.group}>
+                  <div className={`${css.group} ${styles.workGroup}`}>
                     <div className={styles.gridWork}>
                       {drill && (
                         <Field label="Диаметр, мм" required htmlFor={idOf("diameterMm")} error={errs.diameterMm} errorId={`${idOf("diameterMm")}-err`}>
@@ -217,7 +217,7 @@ const DrillingRequestPage = () => {
 
                 <div className={css.group}>
                   <Field label="Причина / комментарий" required htmlFor={idOf("reason")} error={errs.reason} errorId={`${idOf("reason")}-err`}>
-                    <textarea id={idOf("reason")} className={`${css.textarea} ${errs.reason ? css.inputError : ""}`} rows={3} maxLength={500} value={row.reason}
+                    <textarea id={idOf("reason")} className={`${css.textarea} ${errs.reason ? css.inputError : ""}`} rows={2} maxLength={500} value={row.reason}
                       onChange={(e) => setField(index, "reason", e.target.value)} placeholder="Например: для ливневой канализации, отсутствует в проекте" />
                   </Field>
                 </div>
@@ -237,7 +237,7 @@ const DrillingRequestPage = () => {
             + Добавить строку
           </button>
 
-          <section className={css.card} aria-label="Чертежи и фото">
+          <section className={`${css.card} ${styles.filesCard}`} aria-label="Чертежи и фото">
             <div className={css.cardHeader}><h2 className={css.cardTitle}>Чертежи и фото</h2></div>
             <p className={styles.hint}>
               PDF или картинки (JPEG, PNG, WebP), до 15 файлов, каждый до 15 МБ. Необязательно. Фото с телефона сжимаются автоматически;
@@ -257,7 +257,9 @@ const DrillingRequestPage = () => {
 
           {error && <div className={styles.error} role="alert">{error}</div>}
 
-          <div className={css.actions}>
+          <div className={`${css.actions} ${styles.formActions}`}>
+            {/* в новой вкладке — чтобы не потерять уже заполненную форму */}
+            <a className={styles.guideLink} href="/drilling-request/guide" target="_blank" rel="noreferrer">Как заполнить заявку — пошаговая инструкция</a>
             <button type="submit" className={css.btnPrimary} disabled={sending || !!submitBlock}>
               {sending ? (uploadInfo || "Отправка…") : editing ? "Сохранить и отправить заново" : "Отправить заявку"}
             </button>

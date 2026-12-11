@@ -142,3 +142,49 @@
 .dueLine { font-size: 13px; color: var(--muted); margin-top: 2px; }
 .overdueBadge { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--danger-bg); color: var(--danger); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .hintLine { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+
+/* Инструкция (DrillingGuidePage) и ссылка на неё внизу формы */
+.guideLink { display: inline-flex; align-items: center; min-height: 44px; margin-right: auto; color: var(--brand); font-size: 15px; }
+.guideText { font-size: 15px; line-height: 1.55; }
+.guideText p { margin: 8px 0; }
+.guideText li { margin-bottom: 4px; }
+.guideShot { display: block; max-width: 100%; height: auto; margin-top: 12px; border-radius: 8px; }
+
+/* Форма заявки в одну колонку, помещается в экран компьютера без прокрутки.
+   Селекторы с div/form — чтобы перебить общие стили из
+   ConcreteRequestPage.module.css, не меняя заявку на бетон. */
+div.formContent { padding-bottom: 8px; }
+div.formContent h1 { font-size: 22px; }
+div.formContent h1 + p { margin-top: 2px; }
+form.compactForm section { margin-top: 6px; padding: 8px 16px 10px; }
+form.compactForm section > div { margin-top: 8px; }
+form.compactForm section > div:first-child { margin-top: 0; min-height: 28px; }
+form.compactForm section h2 { font-size: 16px; }
+form.compactForm section > div:first-child button { min-height: 32px; }
+form.compactForm input:not([type="checkbox"]):not([type="file"]), form.compactForm select { min-height: 40px; padding-top: 5px; padding-bottom: 5px; }
+form.compactForm textarea { min-height: 54px; padding-top: 6px; padding-bottom: 6px; }
+form.compactForm > button { min-height: 36px; margin-top: 8px; }
+.formActions { flex-wrap: wrap; align-items: center; }
+form.compactForm .formActions { margin-top: 2px; padding: 6px 0; }
+@media (min-width: 700px) {
+  /* на телефоне верхний отступ оставляем: там в углу висит кнопка учётной записи */
+  div.formContent { padding-top: 4px; }
+  div.formContent h1 { display: inline-block; margin-right: 16px; }
+  div.formContent h1 + p { display: inline-block; }
+  /* вид работ, материал и размеры — в один ряд */
+  form.compactForm .rowCard { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+  form.compactForm .rowCard > * { grid-column: 1 / -1; }
+  form.compactForm .rowCard > .workGroup { grid-column: auto; }
+  form.compactForm .workGroup > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  form.compactForm .dueCard label { white-space: nowrap; }
+  /* срок — одной строкой: название блока, подпись и поле */
+  form.compactForm .dueCard { display: flex; align-items: center; gap: 24px; }
+  form.compactForm .dueCard > div { margin-top: 0; }
+  form.compactForm .dueCard > div + div > div { flex-direction: row; align-items: center; gap: 10px; }
+  /* файлы — название, пояснение и кнопка в ряд; выбранные файлы строкой ниже */
+  form.compactForm .filesCard { display: flex; flex-wrap: wrap; align-items: center; column-gap: 20px; }
+  form.compactForm .filesCard > * { flex: 1 0 100%; }
+  form.compactForm .filesCard > div:first-child { flex: 0 0 auto; }
+  form.compactForm .filesCard > p { flex: 1 1 0; margin: 0; font-size: 13px; line-height: 1.4; }
+  form.compactForm .filesCard > .pickerRow { flex: 0 0 auto; margin-top: 0; }
+}
