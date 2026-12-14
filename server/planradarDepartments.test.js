@@ -55,7 +55,7 @@ const USERS = [
   { id: 'a3', attributes: { mail: 'oge@x.kz' } }, // ОГЭ
   { id: 'a4', attributes: { mail: 'facade@x.kz' } }, // Фасад
   { id: 'a5', attributes: { mail: 'stranger@x.kz' } }, // в справочнике нет
-  { id: 'a6', attributes: { mail: 'ovvk@x.kz' } }, // ОВ, ВК
+  { id: 'a6', attributes: { mail: 'ovvk@x.kz' } }, // ОВ, ВК (сети) — перенесён из прежней «ОВ, ВК»
 ];
 const TICKETS = {
   sp: [
@@ -112,7 +112,9 @@ test('справочник: новый и старый формат, дубли,
   assert.equal(projects['Спорт 2'].people.find((p) => p.email === 'mixed@x.kz').department, 'ОГЭ');
   assert.equal(projects['Лицей'].people.find((p) => p.email === 'pto@x.kz').name, 'Пто Иван', 'ФИО с другого объекта');
   assert.equal(siloOfDepartment('огэ'), 'ОГЭ');
-  assert.equal(siloOfDepartment(' ОВ,ВК '), 'ОВ, ВК', 'пробелы вокруг запятой не важны');
+  assert.equal(siloOfDepartment(' ОВ,ВК (сети) '), 'ОВ, ВК (сети)', 'пробелы вокруг запятой не важны');
+  assert.equal(siloOfDepartment('ов, вк (внутр)'), 'ОВ, ВК (внутр.)', 'точка в конце не важна');
+  assert.equal(siloOfDepartment('ОВ, ВК'), '', 'прежней общей группы ОВ, ВК больше нет');
   assert.equal(siloOfDepartment('ПТО'), '');
   assert.equal(siloOfDepartment(''), '');
   const silo = buildSiloMap();
@@ -143,7 +145,7 @@ test('опрос считает просрочки по корзинам: общ
   assert.equal(r['sp|Фасад'], 1);
   assert.equal(r['eko|ОГЭ'], 1);
   assert.equal(r['kos|'], 1);
-  assert.equal(r['sp|ОВ, ВК'], undefined, 'нет просрочек — нет строки');
+  assert.equal(r['sp|ОВ, ВК (сети)'], undefined, 'нет просрочек — нет строки');
   assert.equal(getWriteDb().prepare("SELECT overdue_count FROM planradar_overdue WHERE project_id = 'sp'").get().overdue_count, 7, 'в прежнем поле — сумма по корзинам');
 });
 
@@ -164,7 +166,7 @@ test('особый отдел блокируется только своими �
 });
 
 test('у особого отдела нет просрочек на объекте — не блокируется, даже если у общих они есть', () => {
-  assert.deepEqual(overdueForEmail('ovvk@x.kz'), [], 'ОВ, ВК на Экополисе: своих просрочек нет, чужие не в счёт');
+  assert.deepEqual(overdueForEmail('ovvk@x.kz'), [], 'ОВ, ВК (сети) на Экополисе: своих просрочек нет, чужие не в счёт');
   assert.deepEqual(overdueForEmail('stranger@x.kz'), [], 'не закреплён ни за одним объектом');
 });
 

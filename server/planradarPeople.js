@@ -21,7 +21,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // ---------- отделы ----------
 // У «особых» отделов своя блокировка внутри объекта (см. server/planradar.js,
 // раздел «отделы»); остальные отделы на блокировку не влияют.
-const SPECIAL_DEPARTMENTS = ['ОГЭ', 'Фасад', 'ОВ, ВК'];
+const SPECIAL_DEPARTMENTS = ['ОГЭ', 'Фасад', 'ОВ, ВК (сети)', 'ОВ, ВК (внутр.)'];
 const deptKey = (s) => String(s || '').toLowerCase().replace(/[\s,.]+/g, '');
 const SPECIAL_BY_KEY = new Map(SPECIAL_DEPARTMENTS.map((d) => [deptKey(d), d]));
 const siloOfDepartment = (dept) => SPECIAL_BY_KEY.get(deptKey(dept)) || '';
@@ -39,7 +39,28 @@ function readSeedFile() {
   }
 }
 
+// Группа «ОВ, ВК» разделена на «сети» и «внутр.». Кто числился в прежней —
+// один раз переносится в «сети» (кому нужно «внутр.», меняют в админке).
+const SPLIT_KEY = 'planradar_ovvk_split';
+function splitOvVk() {
+  const db = getWriteDb();
+  if (db.prepare('SELECT 1 FROM app_settings WHERE key = ?').get(SPLIT_KEY)) return;
+  const old = db.prepare('SELECT email, department FROM planradar_people').all()
+    .filter((p) => deptKey(p.department) === deptKey('ОВ, ВК'));
+  const move = db.prepare("UPDATE planradar_people SET department = ?, updated_at = datetime('now') WHERE email = ?");
+  db.transaction(() => {
+    for (const p of old) move.run('ОВ, ВК (сети)', p.email);
+    db.prepare("INSERT INTO app_settings (key, value, updated_by) VALUES (?, '1', 'migration')").run(SPLIT_KEY);
+  })();
+  if (old.length) console.log(`[planradar] «ОВ, ВК» → «ОВ, ВК (сети)»: сотрудников ${old.length}`);
+}
+
 function ensureSeeded() {
+  seedFromFile();
+  splitOvVk();
+}
+
+function seedFromFile() {
   const db = getWriteDb();
   const done = db.prepare('SELECT value FROM app_settings WHERE key = ?').get(SEEDED_KEY);
   if (done) return;

@@ -11,7 +11,7 @@ process.env.CONCRETE_DATA_DIR = dir;
 process.env.PLANRADAR_PROJECTS_FILE = path.join(dir, 'projects.json');
 fs.writeFileSync(process.env.PLANRADAR_PROJECTS_FILE, JSON.stringify({
   'Лицей': { id: 'lic', people: [{ email: 'A@x.kz', name: 'Иванов', department: 'ПТО' }] },
-  'КОС': { id: 'kos', people: [{ email: 'a@x.kz', department: 'огэ' }, { email: 'b@x.kz', name: 'Петров', department: 'НЖЗ' }] },
+  'КОС': { id: 'kos', people: [{ email: 'a@x.kz', department: 'огэ' }, { email: 'b@x.kz', name: 'Петров', department: 'НЖЗ' }, { email: 'v@x.kz', name: 'Вентиляция', department: 'ОВ, ВК' }] },
 }));
 
 const { initSchema, getWriteDb } = require('./db');
@@ -27,7 +27,10 @@ test('заполнение из projects.json: один раз, человек �
   assert.equal(person('a@x.kz').department, 'огэ');
   assert.equal(person('a@x.kz').special, true);
   assert.deepEqual(person('a@x.kz').projectIds.sort(), ['kos', 'lic']);
-  assert.ok(dirList.departments.includes('НЖЗ') && dirList.departments.includes('ОВ, ВК'));
+  assert.ok(dirList.departments.includes('НЖЗ'));
+  assert.ok(dirList.departments.includes('ОВ, ВК (сети)') && dirList.departments.includes('ОВ, ВК (внутр.)'));
+  assert.equal(person('v@x.kz').department, 'ОВ, ВК (сети)', 'прежняя «ОВ, ВК» переносится в «сети»');
+  assert.ok(!dirList.departments.includes('ОВ, ВК'));
 
   // файл после заполнения больше не читается
   fs.writeFileSync(process.env.PLANRADAR_PROJECTS_FILE, JSON.stringify({ 'Новый': { id: 'new', emails: ['z@x.kz'] } }));

@@ -337,7 +337,7 @@ CREATE TABLE IF NOT EXISTS planradar_overdue (
 
 -- planradar_overdue_silo — то же по «корзинам» (см. server/planradar.js,
 -- раздел «отделы»): silo = '' — общие замечания объекта, иначе название особого
--- отдела (ОГЭ, Фасад, ОВ, ВК), у которого своя блокировка внутри объекта.
+-- отдела (ОГЭ, Фасад, ОВ, ВК (сети), ОВ, ВК (внутр.)), у которого своя блокировка внутри объекта.
 -- Нет строки — просрочек в этой корзине нет. Переживает рестарт.
 CREATE TABLE IF NOT EXISTS planradar_overdue_silo (
   project_id    TEXT NOT NULL,
@@ -360,7 +360,7 @@ CREATE TABLE IF NOT EXISTS planradar_projects (
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 -- planradar_people — сотрудник: ФИО и отдел одни на все объекты (особый отдел —
--- ОГЭ, Фасад, ОВ, ВК — действует на человека сразу везде).
+-- ОГЭ, Фасад, ОВ, ВК (сети), ОВ, ВК (внутр.) — действует на человека везде).
 CREATE TABLE IF NOT EXISTS planradar_people (
   email      TEXT PRIMARY KEY,
   name       TEXT NOT NULL DEFAULT '',
