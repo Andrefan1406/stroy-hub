@@ -9,7 +9,7 @@ import { DRILLING_NO_SUBMIT_ROLES, NON_RIDE_ROLES, ROLE_HOME_PATH } from './ride
 import { fetchManualBlock, manualBlockMessage } from './manualBlockGate';
 import PlanradarOverdueDownload from './components/PlanradarOverdueDownload';
 import {
-  TbAlertTriangle, TbBolt, TbCar, TbChartBar, TbChevronRight, TbCrane, TbFileSpreadsheet, TbFlask,
+  TbAlertTriangle, TbBolt, TbCar, TbChartBar, TbChevronRight, TbClipboardCheck, TbCrane, TbExternalLink, TbFileSpreadsheet, TbFlask,
   TbLayoutGrid, TbLoader2, TbLock, TbRulerMeasure, TbSparkles, TbTool, TbTruck, TbUsers, TbWall,
 } from 'react-icons/tb';
 import styles from './HomePage.module.css';
@@ -338,6 +338,12 @@ const HomePage = () => {
             </Tile>
           </Section>
         )}
+
+        <Section title="Внешние сервисы">
+          <ExternalTile icon={<TbClipboardCheck />} href="https://planrule.com/app/">
+            PlanRule
+          </ExternalTile>
+        </Section>
       </main>
     </div>
   );
@@ -398,5 +404,17 @@ const Tile = ({ icon, children, to, gate = 'open', onBlockedClick, title }) => {
     </Link>
   );
 };
+
+// Сторонний сервис: обычная ссылка в новой вкладке, портал остаётся открытым.
+const ExternalTile = ({ icon, children, href }) => (
+  <a href={href} target="_blank" rel="noopener noreferrer" className={styles.tile}>
+    <span className={styles.tileIcon} aria-hidden="true">{icon}</span>
+    <span className={styles.tileLabel}>
+      {children}
+      <span className={styles.srOnly}> (откроется в новой вкладке)</span>
+    </span>
+    <TbExternalLink className={styles.chevron} aria-hidden="true" />
+  </a>
+);
 
 export default HomePage;
