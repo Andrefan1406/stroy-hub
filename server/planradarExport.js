@@ -23,7 +23,7 @@ const ExcelJS = require('exceljs');
 const { requireEmails, ADMIN_EMAIL } = require('./adminAuth');
 
 // Кроме админа выгрузка открыта сотруднику технадзора (см. src/restrictedAccess.js: у него доступна только эта страница).
-const EXPORT_USERS = [ADMIN_EMAIL, 'rabdrakhmanov@kazmintech.com'];
+const EXPORT_USERS = [ADMIN_EMAIL, 'rabdrakhmanov@kazmintech.com', 'v.titarenko@vkdevgroup.kz'];
 const { loadProjects, attr, API_BASE, OPEN_STATUSES } = require('./planradar');
 const { addTitleSheet, addSummarySheet, describePeriod } = require('./planradarReportSheets');
 
