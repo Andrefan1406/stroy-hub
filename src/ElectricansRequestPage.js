@@ -11,6 +11,7 @@ import { objectCategoryOptions, objectPositionOptions, workCategoryOptions } fro
 import Dialog from './components/RequestDialog';
 import { Field, SelectField } from './components/RequestFormFields';
 import { clearSubmissionId, getSubmissionId } from './utils/submissionId';
+import { recordMyRequest } from './utils/myRequestsApi';
 import { SCRIPT_URLS } from './config/scriptUrls';
 
 // Скрипт Google Apps Script для записи в таблицу (адрес — в переменной окружения сборки).
@@ -255,6 +256,7 @@ const ElectricansRequestPage = () => {
         signal: controller.signal,
       });
       clearSubmissionId('elec');
+      recordMyRequest('elec', submissionId, payload);
       localStorage.setItem(RESPONSIBLE_KEY, JSON.stringify({
         fullName: userFullName.trim(), position: userPosition.trim(), phone: userPhone.trim()
       }));

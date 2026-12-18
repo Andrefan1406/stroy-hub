@@ -17,6 +17,10 @@ const AccountPage = () => {
         <h1 style={s.title}>Личный кабинет</h1>
       </div>
       <div style={s.grid}>
+        <button onClick={() => navigate("/my-requests")} style={s.card}>
+          <div style={s.cardTitle}>Мои заявки</div>
+          <div style={s.cardDescription}>Текущие заявки и история: техника, электрики, геодезия, бетон и другие формы</div>
+        </button>
         <button onClick={() => navigate("/drilling-requests")} style={s.card}>
           <div style={s.cardTitle}>
             Статусы заявок на бурение и резку

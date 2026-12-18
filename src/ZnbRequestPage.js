@@ -14,6 +14,7 @@ import {
 import Dialog from './components/RequestDialog';
 import { Field, SelectField } from './components/RequestFormFields';
 import { clearSubmissionId, getSubmissionId } from './utils/submissionId';
+import { recordMyRequest } from './utils/myRequestsApi';
 import { SCRIPT_URLS } from './config/scriptUrls';
 
 const SCRIPT_URL = SCRIPT_URLS.znb;
@@ -545,6 +546,7 @@ const ZnbRequestPage = () => {
         signal: controller.signal
       });
       clearSubmissionId('znb');
+      recordMyRequest('znb', submissionId, rows);
       localStorage.setItem(RESPONSIBLE_KEY, JSON.stringify({ name: userName.trim(), phone: userPhone.trim() }));
       setShowModal(false);
       setFormRows([emptyZnbRow()]);

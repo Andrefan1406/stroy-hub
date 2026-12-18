@@ -504,6 +504,30 @@ CREATE TABLE IF NOT EXISTS manual_user_blocks (
   updated_by TEXT,
   updated_at TEXT DEFAULT (datetime('now'))
 );
+
+-- user_requests — копия заявок, поданных через формы (техника, электрики, геодезия, БЛБ,
+-- ЗНБ, лаборатория, бетон), с email автора: в Google Таблицах email не хранится, а «Мои
+-- заявки» в личном кабинете отбираются именно по нему. Это НЕ зеркало Таблиц, а
+-- единственный источник привязки заявки к человеку — ПОСТОЯННАЯ таблица (CREATE TABLE IF
+-- NOT EXISTS, без DROP). Запись — по возможности, при подаче формы (fail-open).
+-- (submission_id, row_index) — идемпотентность: повтор отправки той же заявки (см.
+-- src/utils/submissionId.js) строку не дублирует. work_date — дата, на которую заказана
+-- работа, 'YYYY-MM-DD' (может быть пустой — тогда «дата заявки» = created_at).
+-- details — JSON с полями формы (без телефона), summary — краткая строка для списка.
+CREATE TABLE IF NOT EXISTS user_requests (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_email    TEXT NOT NULL,
+  form_type     TEXT NOT NULL,
+  submission_id TEXT NOT NULL,
+  row_index     INTEGER NOT NULL,
+  object_name   TEXT,
+  work_date     TEXT,
+  summary       TEXT,
+  details       TEXT,
+  created_at    TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (submission_id, row_index)
+);
+CREATE INDEX IF NOT EXISTS idx_user_requests_email ON user_requests(user_email);
 `;
 
 let writeDb = null;

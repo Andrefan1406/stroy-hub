@@ -100,6 +100,7 @@ app.use('/api/admin/rascenki', rascenkiAdminRouter);
 const drilling = require('./drilling/router');
 app.use('/api/drilling', drilling.router);
 app.use('/api/admin/drilling', drilling.adminRouter);
+app.use('/api/my-requests', require('./myRequests').router);
 app.use('/api/lzk', lzkRouter);
 app.use('/api/admin/lzk-usage', lzkUsageAdminRouter);
 // Оба роутера смонтированы на одном префиксе — их пути не пересекаются

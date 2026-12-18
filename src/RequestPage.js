@@ -14,6 +14,7 @@ import { objectCategoryOptions, objectPositionOptions, equipmentCategoryOptions 
 import Dialog from './components/RequestDialog';
 import { Field, SelectField } from './components/RequestFormFields';
 import { clearSubmissionId, getSubmissionId } from './utils/submissionId';
+import { recordMyRequest } from './utils/myRequestsApi';
 import { SCRIPT_URLS } from './config/scriptUrls';
 
 const SCRIPT_URL = SCRIPT_URLS.equipment;
@@ -338,6 +339,7 @@ const RequestPage = () => {
         signal: controller.signal,
       });
       clearSubmissionId('equipment');
+      recordMyRequest('equipment', submissionId, updatedRequests);
       localStorage.setItem('lastRequestData', JSON.stringify(updatedRequests));
       localStorage.setItem('lastRequestDate', selectedDate);
       localStorage.setItem(RESPONSIBLE_KEY, JSON.stringify({ fullName: userFullName.trim(), position: userPosition.trim(), phone: userPhone.trim() }));

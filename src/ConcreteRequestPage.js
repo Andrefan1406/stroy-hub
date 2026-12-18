@@ -18,6 +18,7 @@ import Dialog from './components/RequestDialog';
 import { Field, SelectField } from './components/RequestFormFields';
 import { fetchMissingGapDates, gapWarningMessage } from './peopleGapsGate';
 import { clearSubmissionId, getSubmissionId } from './utils/submissionId';
+import { recordMyRequest } from './utils/myRequestsApi';
 import { SCRIPT_URLS } from './config/scriptUrls';
 
 // poaNumber/poaDate/poaName — доверенность на получение бетона (номер,
@@ -469,6 +470,7 @@ const ConcreteRequestPage = () => {
       headers: { 'Content-Type': 'application/json' }
     });
     clearSubmissionId('concrete');
+      recordMyRequest('concrete', submissionId, payload);
 
     setNotice({
       kind: 'success',
