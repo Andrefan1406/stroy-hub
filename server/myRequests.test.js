@@ -59,6 +59,25 @@ test('бетон остаётся в текущих, пока не исполн�
   assert.equal(lists.history[0].status, 'executed');
 });
 
+test('бетон: «Отменено» уходит в историю со статусом cancelled, а не executed', () => {
+  const concrete = (n) => ({ objectName: 'Цех', workDate: '2026-12-02', summary: `бетон ${n}`, details: { material: 'Бетон B15', quantity: '5' } });
+  saveRows(db, 'f@x.kz', { submissionId: 'concrete:c1', formType: 'concrete', rows: [concrete(1)] });
+  saveRows(db, 'f@x.kz', { submissionId: 'concrete:c2', formType: 'concrete', rows: [concrete(2)] });
+  db.prepare(`UPDATE user_requests SET created_at = '2026-12-01 05:00:00' WHERE submission_id = 'concrete:c1'`).run();
+  db.prepare(`UPDATE user_requests SET created_at = '2026-12-01 06:00:00' WHERE submission_id = 'concrete:c2'`).run();
+  db.prepare(`INSERT INTO concrete_orders (object_name, material, volume_planned_m3, planned_delivery_date, execution_note)
+              VALUES ('Цех', 'Бетон B15', 5, '2026-12-02', 'Отменено')`).run();
+  let lists = buildLists(db, 'f@x.kz', '2026-12-18');
+  assert.deepEqual(lists.history.map((i) => [i.summary, i.status]), [['бетон 1', 'cancelled']]);
+  assert.deepEqual(ids(lists.current), ['бетон 2']);
+
+  db.prepare(`INSERT INTO concrete_orders (object_name, material, volume_planned_m3, planned_delivery_date, execution_note, volume_actual_m3)
+              VALUES ('Цех', 'Бетон B15', 5, '2026-12-02', 'Исполнено', 5)`).run();
+  lists = buildLists(db, 'f@x.kz', '2026-12-18');
+  assert.equal(lists.current.length, 0);
+  assert.deepEqual(lists.history.map((i) => i.status).sort(), ['cancelled', 'executed']);
+});
+
 test('almatyDate: полночь по UTC+5', () => {
   assert.equal(almatyDate(new Date('2026-12-17T19:30:00Z')), '2026-12-18');
 });

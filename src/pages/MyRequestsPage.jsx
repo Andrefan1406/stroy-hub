@@ -1,6 +1,6 @@
 // «Мои заявки» (личный кабинет): вкладки «Текущие» и «История», фильтр по типу заявки.
 // Только просмотр. Что считать текущей, а что историей — решает сервер (server/myRequests.js):
-// бетон остаётся в текущих, пока не исполнен; остальные уходят в историю на следующий день
+// бетон остаётся в текущих, пока не исполнен или не отменён; остальные уходят в историю на следующий день
 // после даты работ. Бурение и резка здесь не показываются — у них своя страница со статусами.
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -13,8 +13,8 @@ const fmtSubmitted = (utc) => {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("ru-RU", { timeZone: "Asia/Almaty", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 };
 
-const STATUS_TEXT = { pending: "Ожидает", executed: "Исполнено", past: "Дата прошла" };
-const STATUS_COLOR = { pending: "#b54708", executed: "#067647", past: "#667085" };
+const STATUS_TEXT = { pending: "Ожидает", executed: "Исполнено", cancelled: "Отменено", past: "Дата прошла" };
+const STATUS_COLOR = { pending: "#b54708", executed: "#067647", cancelled: "#b42318", past: "#667085" };
 
 const MyRequestsPage = () => {
   const navigate = useNavigate();
