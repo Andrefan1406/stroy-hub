@@ -38,7 +38,7 @@ const MyRequestsPage = () => {
   return (
     <div style={s.page}>
       <div style={s.header}>
-        <button onClick={() => navigate("/account")} style={s.back}>← Назад</button>
+        <button onClick={() => navigate(-1)} style={s.back}>← Назад</button>
         <h1 style={s.title}>Мои заявки</h1>
       </div>
 
