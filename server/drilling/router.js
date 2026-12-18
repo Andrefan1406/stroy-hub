@@ -58,6 +58,8 @@ router.get('/registry.xlsx', wrap(async (req, res) => {
   res.send(buffer);
 }));
 
+router.get('/has-requests', wrap((req, res) => res.json({ has: svc.hasRequests(req.userEmail, isAdmin(req.userEmail)) })));
+
 router.get('/counter', wrap((req, res) => res.json(svc.counters(req.userEmail))));
 
 router.get('/requests', wrap((req, res) => {

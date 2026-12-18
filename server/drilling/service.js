@@ -611,6 +611,17 @@ function counters(email) {
   return { inbox, mine: items.length - inbox, total: items.length, items };
 }
 
+// Есть ли у человека хоть одна заявка, которую он вообще видит (своя, входящая, принятая его
+// компанией; у админа и главного инженера — любая). Для карточек личного кабинета: без заявок
+// карточки бурения не показываются. Сначала дешёвая проверка «своя», остальное — с выходом
+// на первой найденной.
+function hasRequests(email, isAdmin) {
+  const e = normEmail(email);
+  if (db().prepare('SELECT 1 FROM drilling_requests WHERE initiator_email = ? LIMIT 1').get(e)) return true;
+  const all = db().prepare('SELECT * FROM drilling_requests').all();
+  return all.some((r) => involvement(r, e, isAdmin).canSee);
+}
+
 // Профиль для страниц: роль, чем занимается, может ли подавать заявки.
 function profile(email, isAdmin) {
   const e = normEmail(email);
@@ -755,6 +766,6 @@ function getDocData(id) {
 module.exports = {
   DrillingError, seedDefaults, listCompanies, saveCompany, isSubcontractor,
   companiesOfUser, createRequest, updateRequest, restartRequest, cancelRequest, respond, markItemDone, markItemsDone,
-  getRequestView, listRequests, counters, profile, getDocData, registry,
+  getRequestView, listRequests, counters, profile, getDocData, registry, hasRequests,
   addAttachment, removeAttachment, getAttachmentFile,
 };

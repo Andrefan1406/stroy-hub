@@ -5,12 +5,14 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import useDrillingCounter from "./drilling/useDrillingCounter";
+import useRequestCards from "./useRequestCards";
 
 const SECTIONS = [
   {
     title: "Статусы заявок на бурение и резку",
     description: "Ход согласования заявок; входящие, если вы назначены ответственным",
     path: "/drilling-requests",
+    requests: "drilling",
     color: "#485875",
     badge: true,
   },
@@ -18,12 +20,14 @@ const SECTIONS = [
     title: "Реестр заявок на бурение и резку",
     description: "Таблица заявок с содержимым и количествами, фильтры, выгрузка в Excel",
     path: "/drilling-registry",
+    requests: "drilling",
     color: "#485875",
   },
   {
     title: "Мои заявки",
     description: "Текущие заявки и история: техника, электрики, геодезия, бетон и другие формы",
     path: "/my-requests",
+    requests: "mine",
     color: "#485875",
   },
   {
@@ -97,6 +101,9 @@ const SECTIONS = [
 const AdminDashboardPage = () => {
   const navigate = useNavigate();
   const drillingCount = useDrillingCounter();
+  const cards = useRequestCards();
+  // Карточки заявок скрываются, если заявок нет; админ-разделы (без requests) — всегда.
+  const sections = SECTIONS.filter((section) => !section.requests || (!cards.loading && cards[section.requests]));
 
   return (
     <div style={s.page}>
@@ -106,7 +113,7 @@ const AdminDashboardPage = () => {
       </div>
 
       <div style={s.grid}>
-        {SECTIONS.map((section) => (
+        {sections.map((section) => (
           <button
             key={section.path}
             onClick={() => navigate(section.path)}

@@ -26,6 +26,7 @@ const json = async (path, opts) => (await call(path, opts)).json();
 
 const BASE = "/api/drilling";
 export const fetchMe = () => json(`${BASE}/me`);
+export const fetchHasRequests = () => json(`${BASE}/has-requests`).then((d) => !!d.has);
 export const fetchCounter = () => json(`${BASE}/counter`);
 export const fetchRequests = (scope) => json(`${BASE}/requests?scope=${scope}`).then((d) => d.requests);
 export const fetchRequest = (id) => json(`${BASE}/requests/${id}`);

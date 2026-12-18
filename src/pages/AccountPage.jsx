@@ -5,10 +5,12 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import useDrillingCounter from "./drilling/useDrillingCounter";
+import useRequestCards from "./useRequestCards";
 
 const AccountPage = () => {
   const navigate = useNavigate();
   const drillingCount = useDrillingCounter();
+  const cards = useRequestCards();
 
   return (
     <div style={s.page}>
@@ -16,22 +18,24 @@ const AccountPage = () => {
         <button onClick={() => navigate("/")} style={s.back}>← Назад</button>
         <h1 style={s.title}>Личный кабинет</h1>
       </div>
+      {cards.loading && <div style={s.muted}>Загрузка…</div>}
+      {!cards.loading && !cards.mine && !cards.drilling && <div style={s.muted}>Пусто</div>}
       <div style={s.grid}>
-        <button onClick={() => navigate("/my-requests")} style={s.card}>
+        {!cards.loading && cards.mine && <button onClick={() => navigate("/my-requests")} style={s.card}>
           <div style={s.cardTitle}>Мои заявки</div>
           <div style={s.cardDescription}>Текущие заявки и история: техника, электрики, геодезия, бетон и другие формы</div>
-        </button>
-        <button onClick={() => navigate("/drilling-requests")} style={s.card}>
+        </button>}
+        {!cards.loading && cards.drilling && <button onClick={() => navigate("/drilling-requests")} style={s.card}>
           <div style={s.cardTitle}>
             Статусы заявок на бурение и резку
             {drillingCount > 0 && <span style={s.badge} aria-label={`Ждёт внимания: ${drillingCount}`}>{drillingCount}</span>}
           </div>
           <div style={s.cardDescription}>Ход согласования ваших заявок; входящие — если вы назначены ответственным</div>
-        </button>
-        <button onClick={() => navigate("/drilling-registry")} style={s.card}>
+        </button>}
+        {!cards.loading && cards.drilling && <button onClick={() => navigate("/drilling-registry")} style={s.card}>
           <div style={s.cardTitle}>Реестр заявок на бурение и резку</div>
           <div style={s.cardDescription}>Таблица заявок с содержимым и количествами, фильтры, выгрузка в Excel</div>
-        </button>
+        </button>}
       </div>
     </div>
   );
@@ -42,6 +46,7 @@ const s = {
   header: { display: "flex", alignItems: "center", gap: "16px", marginBottom: "24px" },
   back: { background: "none", border: "1px solid #ddd", borderRadius: "6px", padding: "6px 12px", cursor: "pointer" },
   title: { margin: 0, fontSize: "22px" },
+  muted: { fontSize: "14px", color: "#888", marginBottom: "16px" },
   grid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: "16px" },
   card: { textAlign: "left", background: "#fff", border: "none", borderTop: "4px solid #485875", borderRadius: "12px", padding: "18px", boxShadow: "0 2px 8px rgba(0,0,0,0.08)", cursor: "pointer", display: "flex", flexDirection: "column", gap: "6px" },
   cardTitle: { fontSize: "15px", fontWeight: 700, color: "#222", display: "flex", alignItems: "center", gap: "8px" },

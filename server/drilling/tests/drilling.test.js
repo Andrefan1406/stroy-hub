@@ -466,3 +466,14 @@ test('директор: видит только дошедшие до него �
   assert.equal(svc.profile('dir@x.kz', false).canSubmit, false, 'директору подача закрыта');
   assert.equal(view(passed, 'dir@x.kz').permissions.download, false, 'PDF — главному инженеру, исполнителю и автору');
 });
+
+test('hasRequests: нет заявок — false; своя — true; чужая не видна; главный инженер и админ видят любую', () => {
+  addUser('lonely@x.kz', 'staff', { name: 'Без заявок' });
+  const id = make([drill], 'reg@x.kz');
+  assert.equal(svc.hasRequests('reg@x.kz', false), true);
+  assert.equal(svc.hasRequests('lonely@x.kz', false), false); // чужие заявки не видны
+  assert.equal(svc.hasRequests('nobody@x.kz', false), false); // неизвестный человек
+  assert.equal(svc.hasRequests('chief@x.kz', false), true);
+  assert.equal(svc.hasRequests('someone@x.kz', true), true);
+  assert.ok(id);
+});
