@@ -6,8 +6,9 @@
 // возможности»: сбой записи на отправку заявки не влияет (см. src/utils/myRequestsApi.js).
 //
 // Когда заявка уходит из текущих в историю (buildLists):
-//  - бетон — только когда исполнена: в Таблице появился факт объёма или отметка об
-//    исполнении (concrete_orders, сопоставление по дате, объекту, материалу и объёму);
+//  - бетон — только когда закрыта: исполнена (в Таблице появился факт объёма или отметка
+//    об исполнении) или отменена (отметка «Отменено»); сопоставление со строкой
+//    concrete_orders — по дате, объекту, материалу и объёму;
 //  - остальные — на следующий день после даты, на которую заказана работа (если даты в
 //    форме нет — после даты подачи). Дни считаются по Asia/Almaty, как и в чате аналитики.
 const express = require('express');
@@ -55,14 +56,16 @@ const numberOrNull = (value) => {
   return Number.isFinite(n) ? n : null;
 };
 
-// Бетонные заявки пользователя → какие из них исполнены. Ключ сопоставления — то, что
-// есть и у нас, и в concrete_orders: плановая дата, объект, материал, объём. Точного
-// request_key у нас нет: в него входит время подачи, которое ставит Apps Script. Если
-// таких заявок несколько одинаковых, исполненными считаем первые N по порядку подачи, где
-// N — число исполненных строк в Таблице.
-function executedConcreteIds(db, concreteRows) {
-  const executed = new Set();
-  if (!concreteRows.length) return executed;
+// Бетонные заявки пользователя → какие из них закрыты и как: id → 'executed' | 'cancelled'.
+// Ключ сопоставления — то, что есть и у нас, и в concrete_orders: плановая дата, объект,
+// материал, объём. Точного request_key у нас нет: в него входит время подачи, которое ставит
+// Apps Script. Если таких заявок несколько одинаковых, закрытыми считаем первые по порядку
+// подачи — сначала исполненные, затем отменённые (по числу таких строк в Таблице).
+// LOWER() в SQLite не знает кириллицу, поэтому варианты регистра перечислены явно.
+const CANCELLED_SQL = "TRIM(COALESCE(execution_note, '')) IN ('Отменено', 'отменено', 'ОТМЕНЕНО')";
+function closedConcreteStatuses(db, concreteRows) {
+  const closed = new Map();
+  if (!concreteRows.length) return closed;
 
   const groups = new Map();
   for (const row of concreteRows) {
@@ -75,17 +78,23 @@ function executedConcreteIds(db, concreteRows) {
   }
 
   const count = db.prepare(`
-    SELECT COUNT(*) AS n FROM concrete_orders
+    SELECT
+      COALESCE(SUM(CASE WHEN ${CANCELLED_SQL} THEN 1 ELSE 0 END), 0) AS cancelled,
+      COALESCE(SUM(CASE WHEN NOT (${CANCELLED_SQL})
+                         AND (COALESCE(volume_actual_m3, 0) > 0 OR COALESCE(execution_note, '') <> '') THEN 1 ELSE 0 END), 0) AS executed
+    FROM concrete_orders
     WHERE planned_delivery_date = ? AND object_name = ? AND material = ? AND volume_planned_m3 = ?
-      AND (COALESCE(volume_actual_m3, 0) > 0 OR COALESCE(execution_note, '') <> '')
   `);
   for (const { params, rows } of groups.values()) {
     if (params.some((p) => p === null || p === undefined || p === '')) continue;
-    const n = count.get(...params).n;
+    const { executed, cancelled } = count.get(...params);
     rows.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id);
-    for (const row of rows.slice(0, n)) executed.add(row.id);
+    rows.forEach((row, i) => {
+      if (i < executed) closed.set(row.id, 'executed');
+      else if (i < executed + cancelled) closed.set(row.id, 'cancelled');
+    });
   }
-  return executed;
+  return closed;
 }
 
 function toItem(row, status) {
@@ -107,13 +116,13 @@ function toItem(row, status) {
 // today — 'YYYY-MM-DD' (Алматы). Вынесено отдельно ради тестов.
 function buildLists(db, email, today) {
   const rows = db.prepare('SELECT * FROM user_requests WHERE user_email = ? ORDER BY created_at DESC, id DESC').all(email);
-  const executed = executedConcreteIds(db, rows.filter((r) => r.form_type === 'concrete'));
+  const closed = closedConcreteStatuses(db, rows.filter((r) => r.form_type === 'concrete'));
 
   const current = [];
   const history = [];
   for (const row of rows) {
     if (row.form_type === 'concrete') {
-      if (executed.has(row.id)) history.push(toItem(row, 'executed'));
+      if (closed.has(row.id)) history.push(toItem(row, closed.get(row.id)));
       else current.push(toItem(row, 'pending'));
     } else {
       const date = effectiveDate(row);
