@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import ConcreteAnalyticsPage from "./ConcreteAnalyticsPage";
 import { fetchAnalytics, fetchAnalyticsObjects, fetchAnalyticsOptions } from "./concreteAnalyticsApi";
 
@@ -140,4 +140,36 @@ test("развёрнутая структура показывает все ка
   const dialog = screen.getByRole("dialog");
   expect(dialog).toHaveTextContent("БРУ");
   expect(dialog).toHaveTextContent("В 7,5");
+});
+
+test("клавиатура: категории и марки переключаются Enter и пробелом", async () => {
+  renderPage();
+  await screen.findByText("Дороги");
+  fireEvent.keyDown(screen.getByRole("button", { name: /Дороги/ }), { key: "Enter" });
+  await waitFor(() => expect(fetchAnalytics).toHaveBeenLastCalledWith(expect.objectContaining({ categories: ["дороги"] })));
+  fireEvent.keyDown(screen.getByRole("button", { name: /^В 25/ }), { key: " " });
+  await waitFor(() => expect(fetchAnalytics).toHaveBeenLastCalledWith(expect.objectContaining({ grades: ["В 25"] })));
+});
+
+test("окно развёртывания: фокус уходит в окно, Tab не выходит за его пределы, после закрытия фокус возвращается на кнопку, клик по фону закрывает", async () => {
+  renderPage();
+  await screen.findByText("Дороги");
+  const trigger = screen.getByLabelText("Развернуть: 2 · Рейтинг объектов");
+  trigger.focus();
+  fireEvent.click(trigger);
+  const dialog = screen.getByRole("dialog");
+  expect(screen.getByTestId("ca-panel")).toHaveFocus();
+  const focusable = [...within(dialog).getAllByRole("button")];
+  focusable[focusable.length - 1].focus();
+  fireEvent.keyDown(document, { key: "Tab" });
+  expect(focusable[0]).toHaveFocus();                       // с последнего — снова на первый
+  fireEvent.mouseDown(dialog);                                             // клик по затемнению
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(trigger).toHaveFocus();
+});
+
+test("у графиков есть текстовое описание", async () => {
+  renderPage();
+  await screen.findByText("Дороги");
+  expect(screen.getAllByRole("img").some((el) => /Динамика по месяцам/.test(el.getAttribute("aria-label")))).toBe(true);
 });

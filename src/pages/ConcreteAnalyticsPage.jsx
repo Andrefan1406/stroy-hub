@@ -14,15 +14,36 @@ import {
   AGE_BUCKET_LABELS, ageCap, buildDynamics, buildPlanFact, buildYearCompare, fmtDate, fmtHours, fmtK, fmtMonth, fmtMonthFull, fmtNum, presetRange, toggle,
 } from "./concreteAnalyticsUtils";
 
-const C = { concrete: "#2f6fb0", mortar: "#e8892b", plan: "#b9c1cd", dark: "#2b3a55", green: "#1f9d6b", age: "#7b5ea7", red: "#c0392b", grid: "#e6e9ef", muted: "#6b778c" };
+const C = { concrete: "#2f6fb0", mortar: "#e8892b", plan: "#b9c1cd", dark: "#2b3a55", green: "#1f9d6b", age: "#7b5ea7", red: "#c0392b", grid: "#e6e9ef", muted: "#5f6b80" };
 const YEAR_COLORS = ["#a9b4c6", "#5f86b8", "#14325c", "#7aa6d6"];
 const CAT_COLORS = ["#2f6fb0", "#5f9bd1", "#8fc0e6", "#e8892b", "#f3b36b", "#9aa5b8", "#c9d0db"];
 const PERIODS = [["month", "Месяц"], ["quarter", "Квартал"], ["year", "Год"], ["all", "Всё время"]];
 const INITIAL = { objects: [], categories: [], grades: [], material: "both", metric: "fact", period: "all", from: "", to: "" };
 
-const KPI_CSS = `.ca-kpi small{color:#6b778c;font-size:12px}.ca-kpi b{font-size:28px;color:#2b3a55;margin:3px 0 2px}.ca-kpi span{font-size:12px;color:#6b778c}`;
+const PAGE_CSS = `
+.ca-kpi small{color:#5f6b80;font-size:12px}.ca-kpi b{font-size:28px;color:#2b3a55;margin:3px 0 2px}.ca-kpi span{font-size:12px;color:#5f6b80}
+.ca-rank{display:grid;grid-template-columns:22px minmax(90px,140px) 1fr 82px 48px 66px 56px;gap:10px;align-items:center}
+.ca-dist{display:grid;grid-template-columns:130px 1fr 52px 50px;gap:10px;align-items:center}
+.ca-dist.ca-dist-full{grid-template-columns:150px 1fr 70px 60px 110px}
+.ca-icon-btn:focus-visible,.ca-text-btn:focus-visible,[role=button]:focus-visible{outline:2px solid #2f6fb0;outline-offset:2px}
+@media (max-width:640px){
+  .ca-page{padding:12px 12px 28px !important}
+  .ca-rank{grid-template-columns:22px 1fr auto auto;row-gap:4px}
+  .ca-rank .ca-rank-bar{grid-column:2 / -1;grid-row:2}
+  .ca-rank .ca-rank-share,.ca-rank .ca-rank-cnt{display:none}
+  .ca-dist,.ca-dist.ca-dist-full{grid-template-columns:96px 1fr 44px 44px}
+  .ca-dist .ca-dist-extra{display:none}
+  .ca-overlay{padding:8px !important}
+  .ca-panel{padding:14px 12px !important}
+  .ca-donut-row{justify-content:center}
+  .ca-title{font-size:21px !important}
+}`;
 
 const axis = { fontSize: 11, fill: C.muted };
+// Enter и пробел для строк-«кнопок» (div с role=button).
+const onActivate = (fn) => (e) => {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(); }
+};
 const round1 = (v) => Math.round(v * 10) / 10;
 
 // ---------- мелкие элементы интерфейса
@@ -42,33 +63,60 @@ const Chip = ({ children, onRemove, muted, title }) => (
 // «развернуть»: график открывается на весь экран в более подробном виде (render), с таблицей и выгрузкой в Excel (данные и диаграммы).
 const Card = ({ title, hint, legend, children, style, expand }) => {
   const [open, setOpen] = useState(false);
+  const panelRef = useRef(null);
+  const triggerRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [fail, setFail] = useState("");
+  const onDownload = async () => {
+    setBusy(true); setFail("");
+    try { await downloadExcel(expand.file, expand.head, expand.rows, expand.charts); }
+    catch (err) { setFail(`Не удалось сформировать файл: ${err.message || "ошибка"}. Попробуйте ещё раз.`); }
+    finally { setBusy(false); }
+  };
   useEffect(() => {
     if (!open) return undefined;
-    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    const trigger = triggerRef.current;
+    const focusables = () => [...panelRef.current.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter((el) => !el.disabled);
+    const onKey = (e) => {
+      if (e.key === "Escape") { setOpen(false); return; }
+      if (e.key !== "Tab" || !panelRef.current) return;
+      // фокус не уходит за пределы окна: Tab с последнего элемента — на первый и наоборот
+      const list = focusables();
+      if (!list.length) return;
+      const first = list[0], last = list[list.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === panelRef.current)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+    panelRef.current?.focus();
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; trigger?.focus(); };
   }, [open]);
   return (
     <div style={{ ...s.card, ...style }}>
       <div style={s.cardHead}>
         <h3 style={s.cardTitle}>{title}</h3>
-        {expand && <button type="button" style={s.iconBtn} onClick={() => setOpen(true)} aria-label={`Развернуть: ${title}`} title="Развернуть на весь экран">⤢</button>}
+        {expand && (
+          <button type="button" ref={triggerRef} className="ca-icon-btn" style={s.iconBtn} onClick={() => setOpen(true)} aria-label={`Развернуть: ${title}`} title="Развернуть на весь экран">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9.5 2.5h4v4M6.5 13.5h-4v-4M13.5 2.5 9 7M2.5 13.5 7 9" /></svg>
+          </button>
+        )}
       </div>
       {hint && <div style={s.hint}>{hint}</div>}
       {legend && <div style={s.legend}>{legend}</div>}
       {children}
       {expand && open && (
-        <div style={s.overlay} role="dialog" aria-modal="true" aria-label={title}>
-          <div style={s.overlayPanel}>
+        <div style={s.overlay} className="ca-overlay" role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
+          <div style={s.overlayPanel} className="ca-panel" data-testid="ca-panel" ref={panelRef} tabIndex={-1}>
             <div style={s.cardHead}>
               <h2 style={{ ...s.cardTitle, fontSize: 20 }}>{title}</h2>
-              <div style={{ display: "flex", gap: 8 }}>
-                <button type="button" style={s.textBtn} onClick={() => downloadExcel(expand.file, expand.head, expand.rows, expand.charts)}>Скачать Excel</button>
-                <button type="button" style={s.textBtn} onClick={() => setOpen(false)} aria-label="Свернуть">Свернуть ✕</button>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                <button type="button" className="ca-text-btn" style={s.textBtn} disabled={busy} onClick={onDownload}>{busy ? "Готовлю файл…" : "Скачать Excel"}</button>
+                <button type="button" className="ca-text-btn" style={s.textBtn} onClick={() => setOpen(false)} aria-label="Свернуть">Свернуть ✕</button>
               </div>
             </div>
+            {fail && <div style={s.error} role="alert">{fail}</div>}
             <div style={s.hint}>{expand.hint || hint}</div>
             {legend && <div style={s.legend}>{legend}</div>}
             {expand.render()}
@@ -217,6 +265,7 @@ const ConcreteAnalyticsPage = () => {
 
   // ---------- графики в обычном и развёрнутом виде (в развёрнутом выше, с подписями значений)
   const dynamicsChart = (h, labels) => (
+    <div role="img" aria-label={`Динамика по месяцам: с ${dynamics.length ? fmtMonthFull(dynamics[0].month) : "—"} по ${dynamics.length ? fmtMonthFull(dynamics[dynamics.length - 1].month) : "—"}; бетон ${fmtNum(data.totals.concrete.volume)} м³, раствор ${fmtNum(data.totals.mortar.volume)} м³${data.bestMonth ? `; рекорд — ${fmtMonthFull(data.bestMonth.month)}, ${fmtNum(data.bestMonth.volume)} м³` : ""}. Значения по месяцам — в таблице развёрнутого вида.`}>
     <ResponsiveContainer width="100%" height={h}>
       <ComposedChart data={dynamics.map((d) => ({ ...d, total: Math.round(d.total) }))} margin={{ top: labels ? 26 : 10, right: 4, left: 0, bottom: 0 }}>
         <CartesianGrid stroke={C.grid} vertical={false} />
@@ -234,9 +283,11 @@ const ConcreteAnalyticsPage = () => {
         <Line yAxisId="r" dataKey="cumulative" stroke={C.dark} strokeWidth={2.2} dot={false} />
       </ComposedChart>
     </ResponsiveContainer>
+    </div>
   );
 
   const yearChart = (h, labels) => (
+    <div role="img" aria-label={`Сравнение лет по месяцам, м³: ${yearCompare.years.join(", ")}. Значения — в таблице развёрнутого вида.`}>
     <ResponsiveContainer width="100%" height={h}>
       <BarChart data={yearCompare.rows} margin={{ top: labels ? 22 : 10, right: 4, left: 0, bottom: 0 }} barCategoryGap="14%">
         <CartesianGrid stroke={C.grid} vertical={false} />
@@ -253,9 +304,11 @@ const ConcreteAnalyticsPage = () => {
         ))}
       </BarChart>
     </ResponsiveContainer>
+    </div>
   );
 
   const planFactChart = (h, labels) => (
+    <div role="img" aria-label={`План и факт: план ${fmtNum(data.ratio.plan)} м³, факт ${fmtNum(data.ratio.fact)} м³${data.ratio.percent === null ? "" : `, исполнение ${String(data.ratio.percent).replace(".", ",")}%`}. Значения по месяцам — в таблице развёрнутого вида.`}>
     <ResponsiveContainer width="100%" height={h}>
       <ComposedChart data={planFact} margin={{ top: labels ? 22 : 10, right: 4, left: 0, bottom: 0 }}>
         <CartesianGrid stroke={C.grid} vertical={false} />
@@ -273,9 +326,11 @@ const ConcreteAnalyticsPage = () => {
         <Line yAxisId="r" dataKey="percent" stroke={C.green} strokeWidth={2} dot={labels ? { r: 3 } : false} connectNulls />
       </ComposedChart>
     </ResponsiveContainer>
+    </div>
   );
 
   const ageChart = (h) => (ageRows.length === 0 ? <div style={s.muted}>Нет исполненных заявок за период</div> : (
+    <div role="img" aria-label={`Средний возраст заявки по месяцам: в среднем ${fmtHours(data.age.avgHours)}${data.age.sameDayShare === null ? "" : `, ${String(data.age.sameDayShare).replace(".", ",")}% выполнены день в день`}. Значения по месяцам — в таблице развёрнутого вида.`}>
     <ResponsiveContainer width="100%" height={h}>
       <BarChart data={ageRows} margin={{ top: 10, right: 60, left: 0, bottom: 0 }}>
         <CartesianGrid stroke={C.grid} vertical={false} />
@@ -289,18 +344,20 @@ const ConcreteAnalyticsPage = () => {
         <Bar dataKey="hours" shape={<AgeBar />} />
       </BarChart>
     </ResponsiveContainer>
+    </div>
   ));
 
   const ratingList = (items) => items.map((o, i) => (
-    <div key={o.name} role="button" tabIndex={0} onClick={() => set({ objects: toggle(filters.objects, o.name) })}
-      onKeyDown={(e) => { if (e.key === "Enter") set({ objects: toggle(filters.objects, o.name) }); }}
+    <div key={o.name} role="button" tabIndex={0} aria-pressed={filters.objects.includes(o.name)} onClick={() => set({ objects: toggle(filters.objects, o.name) })}
+      onKeyDown={onActivate(() => set({ objects: toggle(filters.objects, o.name) }))}
+      className="ca-rank"
       style={{ ...s.rank, ...(filters.objects.includes(o.name) ? s.rankSel : null) }}>
       <span style={s.rankN}>{i + 1}</span>
       <span style={s.rankName} title={o.name}>{o.name}</span>
-      <span style={s.bar}><i style={{ width: `${(100 * o.concrete) / ratingMax}%`, background: C.concrete }} /><i style={{ width: `${(100 * o.mortar) / ratingMax}%`, background: C.mortar }} /></span>
+      <span style={s.bar} className="ca-rank-bar"><i style={{ width: `${(100 * o.concrete) / ratingMax}%`, background: C.concrete }} /><i style={{ width: `${(100 * o.mortar) / ratingMax}%`, background: C.mortar }} /></span>
       <span style={s.rankVol}>{fmtNum(o.total)} м³</span>
-      <span style={s.rankShare}>{(100 * o.share).toFixed(1).replace(".", ",")}%</span>
-      <span style={s.rankCnt}>{fmtNum(o.requests)} зая.</span>
+      <span style={s.rankShare} className="ca-rank-share">{(100 * o.share).toFixed(1).replace(".", ",")}%</span>
+      <span style={s.rankCnt} className="ca-rank-cnt">{fmtNum(o.requests)} зая.</span>
       <span style={s.rankAge}>{fmtHours(o.ageHours)}</span>
     </div>
   ));
@@ -310,8 +367,8 @@ const ConcreteAnalyticsPage = () => {
     const gMax = grades[0]?.volume || 1;
     return (
       <>
-        <div style={s.donutRow}>
-          <div style={{ width: donut, height: donut, flex: "none", position: "relative" }}>
+        <div style={s.donutRow} className="ca-donut-row">
+          <div style={{ width: donut, height: donut, flex: "none", position: "relative" }} aria-hidden="true">
             <div style={s.donutCenter}><b style={{ fontSize: donut > 200 ? 28 : 22, color: C.dark }}>{fmtK(total)}</b><span>м³ всего</span></div>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -325,7 +382,9 @@ const ConcreteAnalyticsPage = () => {
           </div>
           <div style={{ flex: 1 }}>
             {cats.map((c, i) => (
-              <div key={c.label} role="button" tabIndex={0} onClick={() => c.key && set({ categories: toggle(filters.categories, c.key) })}
+              <div key={c.label} role={c.key ? "button" : undefined} tabIndex={c.key ? 0 : undefined} aria-pressed={c.key ? filters.categories.includes(c.key) : undefined}
+                onClick={() => c.key && set({ categories: toggle(filters.categories, c.key) })}
+                onKeyDown={onActivate(() => c.key && set({ categories: toggle(filters.categories, c.key) }))}
                 style={{ ...s.catRow, ...(filters.categories.includes(c.key) ? s.rankSel : null), cursor: c.key ? "pointer" : "default" }}>
                 <i style={{ ...s.dot, background: CAT_COLORS[i % CAT_COLORS.length] }} />
                 <span style={{ flex: 1 }}>{c.label}</span>
@@ -337,7 +396,8 @@ const ConcreteAnalyticsPage = () => {
         </div>
         <div style={s.subTitle}>Марки {data.structure.gradesMaterial === "Раствор" ? "раствора" : "бетона"}</div>
         {grades.map((g) => (
-          <div key={g.grade} role="button" tabIndex={0} onClick={() => set({ grades: toggle(filters.grades, g.grade) })}
+          <div key={g.grade} role="button" tabIndex={0} aria-pressed={filters.grades.includes(g.grade)} onClick={() => set({ grades: toggle(filters.grades, g.grade) })}
+            onKeyDown={onActivate(() => set({ grades: toggle(filters.grades, g.grade) }))}
             style={{ ...s.gradeRow, ...(filters.grades.includes(g.grade) ? s.rankSel : null) }}>
             <span style={{ fontWeight: 600 }}>{g.grade}</span>
             <span style={s.bar}><i style={{ width: `${(100 * g.volume) / gMax}%`, background: C.concrete }} /></span>
@@ -353,12 +413,12 @@ const ConcreteAnalyticsPage = () => {
     return data.age.distribution.map((b) => {
       acc += b.requests;
       return (
-        <div key={b.bucket} style={full ? { ...s.distRow, gridTemplateColumns: "150px 1fr 70px 60px 110px" } : s.distRow}>
+        <div key={b.bucket} style={s.distRow} className={full ? "ca-dist ca-dist-full" : "ca-dist"}>
           <span style={{ fontSize: 12, fontWeight: 600 }}>{AGE_BUCKET_LABELS[b.bucket]}</span>
           <span style={s.bar}><i style={{ width: `${(100 * b.requests) / distMax}%`, background: C.age }} /></span>
           <span style={s.rankVol}>{fmtNum(b.requests)}</span>
           <span style={s.rankShare}>{distTotal ? ((100 * b.requests) / distTotal).toFixed(1).replace(".", ",") : "0,0"}%</span>
-          {full && <span style={s.rankCnt}>накоп. {distTotal ? ((100 * acc) / distTotal).toFixed(1).replace(".", ",") : "0,0"}%</span>}
+          {full && <span style={s.rankCnt} className="ca-dist-extra">накоп. {distTotal ? ((100 * acc) / distTotal).toFixed(1).replace(".", ",") : "0,0"}%</span>}
         </div>
       );
     });
@@ -366,12 +426,12 @@ const ConcreteAnalyticsPage = () => {
 
 
   return (
-    <div style={s.page}>
-      <style>{KPI_CSS}</style>
+    <div style={s.page} className="ca-page">
+      <style>{PAGE_CSS}</style>
       <div style={s.top}>
         <div>
           <button type="button" onClick={() => navigate("/admin")} style={s.back}>← Назад</button>
-          <h1 style={s.title}>Аналитика по бетону и раствору</h1>
+          <h1 style={s.title} className="ca-title">Аналитика по бетону и раствору</h1>
           <div style={s.sub}>Данные с {fmtDate(options?.dataStart)} · отменённые заявки не учитываются</div>
         </div>
         {loading && <div style={s.sub}>Обновление…</div>}
@@ -434,7 +494,10 @@ const ConcreteAnalyticsPage = () => {
                   render: () => dynamicsChart(480, true),
                   head: ["Месяц", "Бетон, м³", "Раствор, м³", "Всего, м³", "Накоплено, м³", "К пред. месяцу, %"],
                   rows: dynamics.map((d, i) => [fmtMonthFull(d.month), Math.round(d.concrete), Math.round(d.mortar), Math.round(d.total), Math.round(d.cumulative), i && dynamics[i - 1].total ? round1((100 * (d.total - dynamics[i - 1].total)) / dynamics[i - 1].total) : null]),
-                  charts: [{ title: "Динамика по месяцам, м³", kind: "column", stacked: true, from: 0, to: dynamics.length - 1, series: [{ col: 1, color: "2F6FB0" }, { col: 2, color: "E8892B" }, { col: 4, type: "line", secondary: true, color: "2B3A55" }] }],
+                  charts: [
+                    { title: "Динамика по месяцам, м³", kind: "column", stacked: true, from: 0, to: dynamics.length - 1, series: [{ col: 1, color: "2F6FB0" }, { col: 2, color: "E8892B" }] },
+                    { title: "Накопление за период, м³", kind: "column", from: 0, to: dynamics.length - 1, series: [{ col: 4, type: "line", color: "2B3A55" }] },
+                  ],
                 }}
               >
                 {dynamicsChart(270, false)}
@@ -517,7 +580,10 @@ const ConcreteAnalyticsPage = () => {
                   render: () => planFactChart(480, true),
                   head: ["Месяц", "План, м³", "Факт, м³", "Недовыполнено, м³", "Исполнение за месяц, %", "Исполнение (скользящее за 3 мес.), %"],
                   rows: planFact.map((r) => [fmtMonthFull(r.month), Math.round(r.plan), Math.round(r.fact), Math.round(r.plan - r.fact), r.plan ? round1((100 * r.fact) / r.plan) : null, r.percent]),
-                  charts: [{ title: "План и факт, м³ (линия — исполнение за 3 мес., %)", kind: "column", from: 0, to: planFact.length - 1, secondaryFormat: '0"%"', series: [{ col: 1, color: "B9C1CD" }, { col: 2, color: "2F6FB0" }, { col: 5, type: "line", secondary: true, color: "1F9D6B" }] }],
+                  charts: [
+                    { title: "План и факт, м³", kind: "column", from: 0, to: planFact.length - 1, series: [{ col: 1, color: "B9C1CD" }, { col: 2, color: "2F6FB0" }] },
+                    { title: "Исполнение, % (скользящее за 3 месяца)", kind: "column", from: 0, to: planFact.length - 1, format: '0"%"', series: [{ col: 5, type: "line", color: "1F9D6B" }] },
+                  ],
                 }}
               >
                 {planFactChart(250, false)}
@@ -558,7 +624,10 @@ const ConcreteAnalyticsPage = () => {
                   render: () => distList(true),
                   head: ["Возраст", "Заявок", "Доля, %", "Накопленная доля, %"],
                   rows: data.age.distribution.map((b, i) => [AGE_BUCKET_LABELS[b.bucket], b.requests, distTotal ? Math.round((1000 * b.requests) / distTotal) / 10 : 0, distTotal ? Math.round((1000 * data.age.distribution.slice(0, i + 1).reduce((a, x) => a + x.requests, 0)) / distTotal) / 10 : 0]),
-                  charts: [{ title: "Распределение заявок по возрасту", kind: "column", from: 0, to: data.age.distribution.length - 1, secondaryFormat: '0"%"', series: [{ col: 1, color: "7B5EA7" }, { col: 3, type: "line", secondary: true, color: "2B3A55" }] }],
+                  charts: [
+                    { title: "Распределение заявок по возрасту", kind: "column", from: 0, to: data.age.distribution.length - 1, series: [{ col: 1, color: "7B5EA7" }] },
+                    { title: "Накопленная доля заявок, %", kind: "column", from: 0, to: data.age.distribution.length - 1, format: '0"%"', series: [{ col: 3, type: "line", color: "2B3A55" }] },
+                  ],
                   showTable: false,
                 }}
               >
@@ -593,47 +662,47 @@ const s = {
   reset: { background: "none", border: "none", color: C.muted, cursor: "pointer", fontSize: 13, textDecoration: "underline" },
   dropdown: { position: "absolute", zIndex: 20, top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: "1px solid #cfd5df", borderRadius: 10, boxShadow: "0 8px 24px #0002", maxHeight: 300, overflowY: "auto" },
   dropRow: { display: "flex", gap: 8, alignItems: "center", padding: "7px 12px", fontSize: 13, cursor: "pointer" },
-  dropMeta: { color: "#8793a8", fontSize: 12 },
-  dropEmpty: { padding: 12, color: "#8793a8", fontSize: 13 },
-  kpis: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14, marginBottom: 16 },
+  dropMeta: { color: "#5f6b80", fontSize: 12 },
+  dropEmpty: { padding: 12, color: "#5f6b80", fontSize: 13 },
+  kpis: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))", gap: 14, marginBottom: 16 },
   kpi: { background: "#fff", borderRadius: 14, padding: "14px 18px", boxShadow: "0 1px 4px #0001", display: "flex", flexDirection: "column", gap: 2 },
   card: { background: "#fff", borderRadius: 14, padding: "16px 18px", boxShadow: "0 1px 4px #0001", minWidth: 0 },
   cardTitle: { margin: "0 0 2px", fontSize: 15 },
   cardHead: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
-  iconBtn: { border: "none", background: "#f1f3f7", borderRadius: 8, width: 28, height: 28, cursor: "pointer", fontSize: 15, color: C.muted, flex: "none" },
-  textBtn: { border: "1px solid #d5dae3", background: "#fff", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 13, color: C.dark },
+  iconBtn: { border: "none", background: "#f1f3f7", borderRadius: 8, width: 36, height: 36, cursor: "pointer", color: C.muted, flex: "none", display: "inline-flex", alignItems: "center", justifyContent: "center" },
+  textBtn: { border: "1px solid #d5dae3", background: "#fff", borderRadius: 8, padding: "9px 14px", cursor: "pointer", fontSize: 13, color: C.dark },
   overlay: { position: "fixed", inset: 0, zIndex: 1000, background: "rgba(20,28,45,.55)", padding: 24, display: "flex" },
-  overlayPanel: { background: "#fff", borderRadius: 14, padding: "20px 24px", width: "100%", overflowY: "auto", boxShadow: "0 8px 40px #0004" },
+  overlayPanel: { outline: "none", background: "#fff", borderRadius: 14, padding: "20px 24px", width: "100%", overflowY: "auto", boxShadow: "0 8px 40px #0004" },
   hint: { fontSize: 12, color: C.muted, marginBottom: 10 },
   legend: { display: "flex", gap: 16, fontSize: 12, color: "#44506a", marginBottom: 6, flexWrap: "wrap" },
   legendItem: { display: "inline-flex", alignItems: "center", gap: 6 },
   dot: { display: "inline-block", width: 10, height: 10, borderRadius: 3, flex: "none" },
   tooltip: { background: "#fff", border: "1px solid #cfd5df", borderRadius: 8, padding: "8px 12px", fontSize: 12, boxShadow: "0 4px 12px #0002" },
-  row2: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 16, marginBottom: 16 },
-  row3: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(460px, 1fr))", gap: 16, marginBottom: 16 },
-  row2b: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 16, marginBottom: 16 },
-  rank: { display: "grid", gridTemplateColumns: "22px minmax(90px, 140px) 1fr 82px 48px 66px 56px", gap: 10, alignItems: "center", padding: "6px 8px", borderRadius: 8, fontSize: 13, cursor: "pointer", border: "1.5px solid transparent" },
+  row2: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(420px, 100%), 1fr))", gap: 16, marginBottom: 16 },
+  row3: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(460px, 100%), 1fr))", gap: 16, marginBottom: 16 },
+  row2b: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(420px, 100%), 1fr))", gap: 16, marginBottom: 16 },
+  rank: { padding: "6px 8px", borderRadius: 8, fontSize: 13, cursor: "pointer", border: "1.5px solid transparent" },
   rankSel: { background: "#eaf1fb", border: "1.5px solid #2f6fb0" },
-  rankN: { color: "#8793a8" },
+  rankN: { color: "#5f6b80" },
   rankName: { fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
   rankVol: { textAlign: "right", fontWeight: 600 },
   rankShare: { textAlign: "right", color: C.muted },
-  rankCnt: { textAlign: "right", color: "#8793a8", fontSize: 12 },
+  rankCnt: { textAlign: "right", color: "#5f6b80", fontSize: 12 },
   rankAge: { textAlign: "right", fontWeight: 700, color: C.age },
   bar: { display: "flex", height: 12, background: "#f1f3f7", borderRadius: 6, overflow: "hidden" },
-  note: { marginTop: 8, fontSize: 12, color: "#8793a8" },
-  donutRow: { display: "flex", gap: 14, alignItems: "center" },
+  note: { marginTop: 8, fontSize: 12, color: "#5f6b80" },
+  donutRow: { display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" },
   catRow: { display: "flex", gap: 8, alignItems: "center", fontSize: 13, padding: "4px 6px", borderRadius: 8, border: "1.5px solid transparent" },
   donutCenter: { position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", pointerEvents: "none", fontSize: 12, color: C.muted },
   catVol: { color: "#44506a", whiteSpace: "nowrap" },
   catPct: { width: 38, textAlign: "right" },
   subTitle: { margin: "14px 0 4px", fontSize: 12, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: ".04em" },
   gradeRow: { display: "grid", gridTemplateColumns: "70px 1fr 90px", gap: 10, alignItems: "center", fontSize: 13, padding: "4px 6px", borderRadius: 8, cursor: "pointer", border: "1.5px solid transparent" },
-  distRow: { display: "grid", gridTemplateColumns: "130px 1fr 52px 50px", gap: 10, alignItems: "center", fontSize: 13, padding: "8px 0" },
+  distRow: { fontSize: 13, padding: "8px 0" },
   table: { width: "100%", borderCollapse: "collapse", fontSize: 13 },
   th: { padding: "7px 4px", fontSize: 11, color: C.muted, textTransform: "uppercase", textAlign: "left", borderBottom: "1px solid #eef0f4" },
   td: { padding: "7px 4px", borderBottom: "1px solid #eef0f4" },
-  muted: { fontSize: 13, color: "#8793a8" },
+  muted: { fontSize: 13, color: "#5f6b80" },
   empty: { background: "#fff", borderRadius: 14, padding: 24, textAlign: "center", color: C.muted, marginBottom: 16 },
   error: { color: "#b42318", background: "#fef3f2", borderRadius: 10, padding: "10px 14px", marginBottom: 16 },
 };

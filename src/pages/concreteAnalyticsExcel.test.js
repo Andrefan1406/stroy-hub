@@ -22,11 +22,16 @@ test("colName: номера колонок в буквы", () => {
 test("xlsx содержит лист с данными и диаграммы со ссылками на него", async () => {
   const bytes = await buildWorkbook(head, rows, charts);
   const zip = await JSZip.loadAsync(bytes);
-  for (const f of ["xl/charts/chart1.xml", "xl/charts/chart2.xml", "xl/charts/chart3.xml", "xl/drawings/drawing1.xml", "xl/drawings/_rels/drawing1.xml.rels", "xl/worksheets/_rels/sheet1.xml.rels"]) {
+  for (const f of ["xl/charts/chart1.xml", "xl/charts/chart2.xml", "xl/charts/chart3.xml", "xl/drawings/drawing1.xml", "xl/drawings/_rels/drawing1.xml.rels", "xl/worksheets/_rels/sheet2.xml.rels"]) {
     expect(zip.file(f)).not.toBeNull();
     parse(await zip.file(f).async("string"));
   }
-  const sheet = await zip.file("xl/worksheets/sheet1.xml").async("string");
+  // данные на первом листе, диаграммы — на втором
+  const workbook = await zip.file("xl/workbook.xml").async("string");
+  expect(workbook).toMatch(/<sheet name="Данные" sheetId="1"[\s\S]*<sheet name="Графики" sheetId="2"/);
+  const dataSheet = await zip.file("xl/worksheets/sheet1.xml").async("string");
+  expect(dataSheet).not.toContain("<drawing");
+  const sheet = await zip.file("xl/worksheets/sheet2.xml").async("string");
   parse(sheet);
   expect(sheet).toContain('<drawing r:id="rId1"/>');
   expect(sheet.indexOf("</ignoredErrors>")).toBeLessThan(sheet.indexOf("<drawing"));

@@ -1,10 +1,12 @@
-// Выгрузка таблицы графика дашборда в .xlsx: лист с данными и рядом с ними настоящие (редактируемые) диаграммы Excel.
+// Выгрузка таблицы графика дашборда в .xlsx: лист «Данные» и лист «Графики» с настоящими (редактируемыми) диаграммами.
+// Столбцы и линия — всегда отдельные диаграммы: Numbers не умеет смешивать их в одной.
 // Данные пишет SheetJS, диаграммы дописываются в готовый файл как части OOXML (drawing + chart) через JSZip —
 // SheetJS в бесплатной версии диаграммы не умеет.
 import * as XLSX from "xlsx";
 import JSZip from "jszip";
 
 const SHEET = "Данные";
+const CHARTS_SHEET = "Графики";
 const NS_C = "http://schemas.openxmlformats.org/drawingml/2006/chart";
 const NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const NS_R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -97,27 +99,28 @@ function drawingXml(anchors) {
 
 const relsXml = (items) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${items.map(([id, type, target]) => `<Relationship Id="${id}" Type="${REL}/${type}" Target="${target}"/>`).join("")}</Relationships>`;
 
-// Собирает .xlsx: лист «Данные» + диаграммы справа от таблицы (друг под другом). Возвращает Uint8Array.
+// Собирает .xlsx: лист «Данные» + лист «Графики» (диаграммы друг под другом, ссылки на «Данные»). Возвращает Uint8Array.
 export async function buildWorkbook(head, rows, charts = []) {
   const sheet = XLSX.utils.aoa_to_sheet([head, ...rows]);
   sheet["!cols"] = head.map((h, i) => ({ wch: Math.min(60, Math.max(String(h).length, ...rows.map((r) => String(r[i] ?? "").length)) + 2) }));
   const book = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(book, sheet, SHEET);
+  if (charts.length) XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([[`Диаграммы построены по данным листа «${SHEET}»`]]), CHARTS_SHEET);
   const data = XLSX.write(book, { bookType: "xlsx", type: "array" });
   if (!charts.length) return new Uint8Array(data);
 
   const zip = await JSZip.loadAsync(data);
-  const WIDTH = 14, HEIGHT = 24;
-  const anchors = charts.map((c, i) => ({ col: head.length + 1, row: i * (HEIGHT + 1), width: c.width || WIDTH, height: c.height || HEIGHT }));
+  const WIDTH = 16, HEIGHT = 24;
+  const anchors = charts.map((c, i) => ({ col: 0, row: 2 + i * (HEIGHT + 1), width: c.width || WIDTH, height: c.height || HEIGHT }));
   charts.forEach((c, i) => zip.file(`xl/charts/chart${i + 1}.xml`, chartXml({ ...c, head, rows })));
   zip.file("xl/drawings/drawing1.xml", drawingXml(anchors));
   zip.file("xl/drawings/_rels/drawing1.xml.rels", relsXml(charts.map((_, i) => [`rId${i + 1}`, "chart", `../charts/chart${i + 1}.xml`])));
-  zip.file("xl/worksheets/_rels/sheet1.xml.rels", relsXml([["rId1", "drawing", "../drawings/drawing1.xml"]]));
+  zip.file("xl/worksheets/_rels/sheet2.xml.rels", relsXml([["rId1", "drawing", "../drawings/drawing1.xml"]]));
 
-  const sheetXml = await zip.file("xl/worksheets/sheet1.xml").async("string");
+  const sheetXml = await zip.file("xl/worksheets/sheet2.xml").async("string");
   // По схеме <drawing> идёт после ignoredErrors и до legacyDrawing/tableParts/extLst.
   const withDrawing = sheetXml.includes("</ignoredErrors>") ? sheetXml.replace("</ignoredErrors>", '</ignoredErrors><drawing r:id="rId1"/>') : sheetXml.replace("</worksheet>", '<drawing r:id="rId1"/></worksheet>');
-  zip.file("xl/worksheets/sheet1.xml", withDrawing);
+  zip.file("xl/worksheets/sheet2.xml", withDrawing);
 
   const types = await zip.file("[Content_Types].xml").async("string");
   const overrides = '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>'
