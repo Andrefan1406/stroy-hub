@@ -32,11 +32,9 @@ test("buildYearCompare: по ключу на год в каждом месяце
   expect(rows[2]).toMatchObject({ name: "мар", 2025: 4, 2026: 9 });
 });
 
-test("buildPlanFact: исполнение — скользящее за 3 месяца", () => {
-  const rows = buildPlanFact([{ plan: 100, fact: 100 }, { plan: 100, fact: 50 }, { plan: 100, fact: 90 }, { plan: 100, fact: 100 }]);
-  expect(rows[0].percent).toBe(100);
-  expect(rows[1].percent).toBe(75);
-  expect(rows[3].percent).toBe(80);
+test("buildPlanFact: исполнение — за каждый месяц отдельно (факт / план)", () => {
+  const rows = buildPlanFact([{ plan: 100, fact: 100 }, { plan: 100, fact: 50 }, { plan: 2246.6, fact: 2194.8 }, { plan: 0, fact: 5 }]);
+  expect(rows.map((r) => r.percent)).toEqual([100, 50, 97.7, null]);   // месяц с недобором не поднимается выше 100% из-за соседних
 });
 
 test("ageCap: слишком высокий столбик не растягивает ось", () => {

@@ -251,8 +251,8 @@ const ConcreteAnalyticsPage = () => {
   const yearCompare = useMemo(() => buildYearCompare(dynamics), [dynamics]);
   const planFact = useMemo(() => (data ? buildPlanFact(data.planFact) : []), [data]);
   const percents = planFact.map((r) => r.percent).filter((p) => p !== null);
-  const percentMin = percents.length ? Math.max(0, Math.floor(Math.min(...percents) / 5) * 5) : 80;
-  const percentMax = percents.length ? Math.max(100, Math.ceil(Math.max(...percents) / 5) * 5) : 100;
+  const percentMin = percents.length ? Math.max(0, Math.min(95, Math.floor(Math.min(...percents) / 5) * 5)) : 90;
+  const percentMax = percents.length ? Math.max(105, Math.ceil(Math.max(...percents) / 5) * 5) : 105;
   const ageRows = useMemo(() => (data ? data.age.monthly.map((r) => ({ ...r, label: fmtMonth(r.month) })) : []), [data]);
   const cap = ageCap(ageRows.map((r) => r.hours));
   const AgeBar = useMemo(() => makeAgeBar(cap), [cap]);
@@ -317,12 +317,13 @@ const ConcreteAnalyticsPage = () => {
         <YAxis yAxisId="r" orientation="right" domain={[percentMin, percentMax]} allowDecimals={false} tick={axis} tickFormatter={(v) => `${Math.round(v)}%`} width={44} />
         <Tooltip content={<Tip render={{
           title: (l) => fmtMonthFull(l),
-          rows: (p) => { const d = p[0].payload; return (<><Row color={C.plan} name="План" value={`${fmtNum(d.plan)} м³`} /><Row color={C.concrete} name="Факт" value={`${fmtNum(d.fact)} м³`} /><Row color={C.green} name="Исполнение" value={d.percent === null ? "—" : `${String(d.percent).replace(".", ",")}%`} /></>); },
+          rows: (p) => { const d = p[0].payload; return (<><Row color={C.plan} name="План" value={`${fmtNum(d.plan)} м³`} /><Row color={C.concrete} name="Факт" value={`${fmtNum(d.fact)} м³`} /><Row color={C.green} name="Исполнение за месяц" value={d.percent === null ? "—" : `${String(d.percent).replace(".", ",")}%`} /></>); },
         }} />} />
         <Bar yAxisId="l" dataKey="plan" fill={C.plan} />
         <Bar yAxisId="l" dataKey="fact" fill={C.concrete}>
           {labels && <LabelList dataKey="fact" position="top" formatter={fmtK} fontSize={10} fill={C.dark} angle={-90} offset={14} />}
         </Bar>
+        <ReferenceLine yAxisId="r" y={100} stroke={C.muted} strokeDasharray="4 4" />
         <Line yAxisId="r" dataKey="percent" stroke={C.green} strokeWidth={2} dot={labels ? { r: 3 } : false} connectNulls />
       </ComposedChart>
     </ResponsiveContainer>
@@ -573,16 +574,16 @@ const ConcreteAnalyticsPage = () => {
             <div style={s.row2b}>
               <Card
                 title="4 · План и факт"
-                hint="Серые столбики — заявленный объём, синие — фактический (левая шкала); зелёная линия — исполнение, % (скользящее за 3 месяца, правая шкала). Учтены только прошедшие даты"
-                legend={<><LegendDot color={C.plan}>План</LegendDot><LegendDot color={C.concrete}>Факт</LegendDot><LegendDot color={C.green}>Исполнение</LegendDot></>}
+                hint="Серые столбики — заявленный объём, синие — фактический (левая шкала); зелёная линия — исполнение за месяц, % (факт к плану, правая шкала), пунктир — 100%. Учтены только прошедшие даты"
+                legend={<><LegendDot color={C.plan}>План</LegendDot><LegendDot color={C.concrete}>Факт</LegendDot><LegendDot color={C.green}>Исполнение за месяц</LegendDot></>}
                 expand={{
                   file: "plan_i_fakt",
                   render: () => planFactChart(480, true),
-                  head: ["Месяц", "План, м³", "Факт, м³", "Недовыполнено, м³", "Исполнение за месяц, %", "Исполнение (скользящее за 3 мес.), %"],
-                  rows: planFact.map((r) => [fmtMonthFull(r.month), Math.round(r.plan), Math.round(r.fact), Math.round(r.plan - r.fact), r.plan ? round1((100 * r.fact) / r.plan) : null, r.percent]),
+                  head: ["Месяц", "План, м³", "Факт, м³", "Недовыполнено, м³", "Исполнение за месяц, %"],
+                  rows: planFact.map((r) => [fmtMonthFull(r.month), Math.round(r.plan), Math.round(r.fact), Math.round(r.plan - r.fact), r.percent]),
                   charts: [
                     { title: "План и факт, м³", kind: "column", from: 0, to: planFact.length - 1, series: [{ col: 1, color: "B9C1CD" }, { col: 2, color: "2F6FB0" }] },
-                    { title: "Исполнение, % (скользящее за 3 месяца)", kind: "column", from: 0, to: planFact.length - 1, format: '0"%"', series: [{ col: 5, type: "line", color: "1F9D6B" }] },
+                    { title: "Исполнение за месяц, % (факт к плану)", kind: "column", from: 0, to: planFact.length - 1, format: '0"%"', series: [{ col: 4, type: "line", color: "1F9D6B" }] },
                   ],
                 }}
               >

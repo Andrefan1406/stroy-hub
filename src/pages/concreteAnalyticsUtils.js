@@ -71,14 +71,9 @@ export function buildYearCompare(dynamics) {
   return { years, rows };
 }
 
-// План/факт по месяцам + исполнение, % (скользящее за 3 месяца).
+// План/факт по месяцам + исполнение за месяц, % (факт / план; без плана — null).
 export function buildPlanFact(planFact) {
-  return planFact.map((r, i) => {
-    const win = planFact.slice(Math.max(0, i - 2), i + 1);
-    const p = win.reduce((s, x) => s + x.plan, 0);
-    const f = win.reduce((s, x) => s + x.fact, 0);
-    return { ...r, percent: p ? Math.round((1000 * f) / p) / 10 : null };
-  });
+  return planFact.map((r) => ({ ...r, percent: r.plan ? Math.round((1000 * r.fact) / r.plan) / 10 : null }));
 }
 
 // Верхняя граница оси возраста: слишком высокий столбик не должен «сплющивать» остальные.
