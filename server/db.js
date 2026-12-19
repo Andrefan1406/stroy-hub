@@ -610,6 +610,16 @@ function migrateSchema(db) {
   // Целевой признак «задержка»: 1 — отгрузка позже плановой даты, 0 — в плановую дату или раньше,
   // NULL — признак не определён (нет одной из дат, заявка не исполнена или отменена).
   // Заполняется синком (syncConcrete.js); UPDATE ниже — для уже существующей базы до первого синка.
+  // Час подачи заявки (0–23) из submitted_at «ГГГГ-ММ-ДД чч:мм:сс»; заполняется синком, UPDATE — для уже существующей базы.
+  if (!columns.includes('submitted_hour')) {
+    db.exec('ALTER TABLE concrete_orders ADD COLUMN submitted_hour INTEGER');
+    db.exec("UPDATE concrete_orders SET submitted_hour = CAST(SUBSTR(submitted_at, 12, 2) AS INTEGER) WHERE LENGTH(submitted_at) >= 13");
+  }
+  // День недели подачи заявки: 1 — понедельник … 7 — воскресенье (ISO); из даты в submitted_at, заполняется синком.
+  if (!columns.includes('submitted_weekday')) {
+    db.exec('ALTER TABLE concrete_orders ADD COLUMN submitted_weekday INTEGER');
+    db.exec("UPDATE concrete_orders SET submitted_weekday = (CAST(strftime('%w', SUBSTR(submitted_at, 1, 10)) AS INTEGER) + 6) % 7 + 1 WHERE strftime('%w', SUBSTR(submitted_at, 1, 10)) IS NOT NULL");
+  }
   if (!columns.includes('delay')) {
     db.exec('ALTER TABLE concrete_orders ADD COLUMN delay INTEGER');
     db.exec(`UPDATE concrete_orders SET delay = CASE WHEN TRIM(COALESCE(execution_note, '')) = 'Исполнено'

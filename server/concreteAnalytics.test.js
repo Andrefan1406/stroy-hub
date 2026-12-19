@@ -91,3 +91,89 @@ test('целевой признак «задержка»: 1 — позже пл�
   assert.equal(computeDelay(r({ shipment_date: null })), null);
   assert.equal(computeDelay(r({ planned_delivery_date: null })), null);
 });
+
+test('заявки по часам подачи: 24 значения от 0 до 23, отменённые и без времени не считаются', () => {
+  const { computeSubmittedHour } = require('./syncConcrete');
+  assert.equal(computeSubmittedHour('2026-12-01 08:19:12'), 8);
+  assert.equal(computeSubmittedHour('2026-12-01 00:05:00'), 0);
+  assert.equal(computeSubmittedHour(null), null);
+  const insHour = db.prepare(`INSERT INTO concrete_orders (object_name, material, volume_planned_m3, volume_actual_m3, planned_delivery_date, shipment_date, execution_note, submitted_hour)
+    VALUES ('Часы', 'Бетон', 1, 1, '2026-05-10', '2026-05-10', ?, ?)`);
+  insHour.run('Исполнено', 9);
+  insHour.run('Исполнено', 9);
+  insHour.run('Исполнено', 23);
+  insHour.run('Отменено', 9);       // отменённая — не считается
+  insHour.run('Исполнено', null);   // нет времени подачи — не считается
+  const d = getDashboard(db, { objects: ['Часы'] }, '2026-12-18');
+  assert.equal(d.submitHours.length, 24);
+  assert.deepEqual(d.submitHours.map((h) => h.hour), Array.from({ length: 24 }, (_, i) => i));
+  assert.equal(d.submitHours[9].requests, 2);
+  assert.equal(d.submitHours[23].requests, 1);
+  assert.equal(d.submitHours.reduce((s, h) => s + h.requests, 0), 3);
+});
+
+test('заявки по дням недели подачи: пн = 1 … вс = 7', () => {
+  const { computeSubmittedWeekday } = require('./syncConcrete');
+  assert.equal(computeSubmittedWeekday('2026-12-21 10:00:00'), 1);   // понедельник
+  assert.equal(computeSubmittedWeekday('2026-12-20 10:00:00'), 7);   // воскресенье
+  assert.equal(computeSubmittedWeekday('2026-12-19 23:59:59'), 6);   // суббота
+  assert.equal(computeSubmittedWeekday(null), null);
+  const ins2 = db.prepare(`INSERT INTO concrete_orders (object_name, material, volume_planned_m3, volume_actual_m3, planned_delivery_date, shipment_date, execution_note, submitted_weekday)
+    VALUES ('Дни', 'Бетон', 1, 1, '2026-05-10', '2026-05-10', ?, ?)`);
+  ins2.run('Исполнено', 1);
+  ins2.run('Исполнено', 1);
+  ins2.run('Исполнено', 7);
+  ins2.run('Отменено', 1);
+  ins2.run('Исполнено', null);
+  const d = getDashboard(db, { objects: ['Дни'] }, '2026-12-18');
+  assert.deepEqual(d.submitWeekdays.map((x) => x.day), [1, 2, 3, 4, 5, 6, 7]);
+  assert.equal(d.submitWeekdays[0].requests, 2);
+  assert.equal(d.submitWeekdays[6].requests, 1);
+  assert.equal(d.submitWeekdays.reduce((s, x) => s + x.requests, 0), 3);
+});
+
+test('рекорд за день: по материалам, сверочные записи и отменённые не входят', () => {
+  const insB = db.prepare(`INSERT INTO concrete_orders (object_name, material, volume_planned_m3, volume_actual_m3, planned_delivery_date, shipment_date, execution_note)
+    VALUES (?, ?, ?, ?, ?, ?, ?)`);
+  insB.run('Рекорд', 'Бетон', 30, 30, '2026-08-03', '2026-08-03', 'Исполнено');
+  insB.run('Рекорд', 'Бетон', 25, 25, '2026-08-03', '2026-08-03', 'Исполнено');   // тот же день: 55
+  insB.run('Рекорд', 'Бетон', 40, 40, '2026-08-04', '2026-08-04', 'Исполнено');
+  insB.run('Рекорд', 'Бетон', 500, 500, '2026-08-05', '2026-08-05', 'Отменено');  // отменена
+  insB.run('Разница за месяц м/у эл.заявкой и отчётом бру', 'Бетон', 3000, 3000, '2026-08-06', '2026-08-06', 'Исполнено');  // сверка
+  insB.run('Рекорд', 'Раствор', 7, 7, '2026-08-04', '2026-08-04', 'Исполнено');
+  const d = getDashboard(db, { objects: ['Рекорд'] }, '2026-12-18');
+  assert.deepEqual(d.bestDay.concrete, { date: '2026-08-03', volume: 55, requests: 2 });
+  assert.deepEqual(d.bestDay.mortar, { date: '2026-08-04', volume: 7, requests: 1 });
+  const all = getDashboard(db, {}, '2026-12-18');
+  assert.ok(all.bestDay.concrete.volume < 3000);              // «Разница…» не стала рекордом
+  const onlyMortar = getDashboard(db, { objects: ['Рекорд'], material: 'mortar' }, '2026-12-18');
+  assert.equal(onlyMortar.bestDay.concrete, null);
+});
+
+test('объём по дням недели отгрузки: пн = 1 … вс = 7, сверочные и отменённые не входят', () => {
+  const insS = db.prepare(`INSERT INTO concrete_orders (object_name, material, volume_planned_m3, volume_actual_m3, planned_delivery_date, shipment_date, execution_note)
+    VALUES (?, ?, ?, ?, ?, ?, ?)`);
+  insS.run('Недели', 'Бетон', 10, 12, '2026-09-07', '2026-09-07', 'Исполнено');   // понедельник
+  insS.run('Недели', 'Бетон', 5, 6, '2026-09-14', '2026-09-14', 'Исполнено');     // понедельник
+  insS.run('Недели', 'Раствор', 3, 3, '2026-09-13', '2026-09-13', 'Исполнено');   // воскресенье
+  insS.run('Недели', 'Бетон', 900, 900, '2026-09-08', '2026-09-08', 'Отменено');  // отменена
+  insS.run('Разница за месяц', 'Бетон', 800, 800, '2026-09-09', '2026-09-09', 'Исполнено');  // сверка
+  const d = getDashboard(db, { objects: ['Недели'] }, '2026-12-18');
+  assert.deepEqual(d.shipWeekdays.map((x) => x.day), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(d.shipWeekdays[0], { day: 1, volume: 18, requests: 2 });
+  assert.deepEqual(d.shipWeekdays[6], { day: 7, volume: 3, requests: 1 });
+  assert.equal(d.shipWeekdays.reduce((s, x) => s + x.volume, 0), 21);
+  const plan = getDashboard(db, { objects: ['Недели'], metric: 'plan' }, '2026-12-18');
+  assert.equal(plan.shipWeekdays[0].volume, 15);
+});
+
+test('дни недели: подача, плановая дата и отгрузка считаются отдельно', () => {
+  const insW = db.prepare(`INSERT INTO concrete_orders (object_name, material, volume_planned_m3, volume_actual_m3, planned_delivery_date, shipment_date, submitted_weekday, execution_note)
+    VALUES (?, ?, 1, 1, ?, ?, ?, ?)`);
+  insW.run('Сравнение', 'Бетон', '2026-10-05', '2026-10-06', 5, 'Исполнено');   // план пн, отгрузка вт, подана в пятницу
+  insW.run('Сравнение', 'Бетон', '2026-10-05', null, 5, 'Отменено');            // отменена: нигде не считается
+  const d = getDashboard(db, { objects: ['Сравнение'] }, '2026-12-18');
+  assert.deepEqual(d.weekdayCompare[0], { day: 1, submitted: 0, planned: 1, shipped: 0 });
+  assert.deepEqual(d.weekdayCompare[1], { day: 2, submitted: 0, planned: 0, shipped: 1 });
+  assert.deepEqual(d.weekdayCompare[4], { day: 5, submitted: 1, planned: 0, shipped: 0 });
+});

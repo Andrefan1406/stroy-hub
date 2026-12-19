@@ -1,4 +1,4 @@
-import { ageCap, buildDynamics, buildPlanFact, buildYearCompare, monthsBetween, presetRange, toggle } from "./concreteAnalyticsUtils";
+import { fmtRequests, ageCap, buildDynamics, buildPlanFact, buildYearCompare, monthsBetween, presetRange, toggle } from "./concreteAnalyticsUtils";
 
 test("presetRange: месяц, квартал, год и всё время", () => {
   expect(presetRange("month", "2026-12-18")).toEqual({ from: "2026-12-01", to: "2026-12-18" });
@@ -54,4 +54,16 @@ test("fmtK: тысячи сокращаются до k", () => {
   expect(fmtK(12000)).toBe("12k");
   expect(fmtK(999)).toBe("999");
   expect(fmtK(0)).toBe("0");
+});
+
+test("fmtRequests: склонение слова «заявка»", () => {
+  const text = (n) => fmtRequests(n).replace(/\s/g, " ");
+  expect(text(1)).toBe("1 заявка");
+  expect(text(2)).toBe("2 заявки");
+  expect(text(5)).toBe("5 заявок");
+  expect(text(11)).toBe("11 заявок");
+  expect(text(14)).toBe("14 заявок");
+  expect(text(21)).toBe("21 заявка");
+  expect(text(1313)).toBe("1 313 заявок");
+  expect(text(0)).toBe("0 заявок");
 });

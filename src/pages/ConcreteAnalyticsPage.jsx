@@ -11,7 +11,7 @@ import {
 import { downloadExcel } from "./concreteAnalyticsExcel";
 import { fetchAnalytics, fetchAnalyticsObjects, fetchAnalyticsOptions } from "./concreteAnalyticsApi";
 import {
-  AGE_BUCKET_LABELS, ageCap, buildDynamics, buildPlanFact, buildYearCompare, fmtDate, fmtHours, fmtK, fmtMonth, fmtMonthFull, fmtNum, presetRange, toggle,
+  AGE_BUCKET_LABELS, ageCap, buildDynamics, buildPlanFact, buildYearCompare, fmtDate, fmtHours, fmtK, fmtMonth, fmtMonthFull, fmtNum, fmtRequests, presetRange, toggle,
 } from "./concreteAnalyticsUtils";
 
 const C = { concrete: "#2f6fb0", mortar: "#e8892b", plan: "#b9c1cd", dark: "#2b3a55", green: "#1f9d6b", age: "#7b5ea7", red: "#c0392b", grid: "#e6e9ef", muted: "#5f6b80" };
@@ -22,7 +22,7 @@ const INITIAL = { objects: [], categories: [], grades: [], material: "both", met
 
 const PAGE_CSS = `
 .ca-kpi small{color:#5f6b80;font-size:12px}.ca-kpi b{font-size:28px;color:#2b3a55;margin:3px 0 2px}.ca-kpi span{font-size:12px;color:#5f6b80}
-.ca-rank{display:grid;grid-template-columns:22px minmax(90px,140px) 1fr 82px 48px 66px 56px;gap:10px;align-items:center}
+.ca-rank{display:grid;grid-template-columns:22px minmax(90px,140px) 1fr 82px 48px 92px 56px;gap:10px;align-items:center}
 .ca-dist{display:grid;grid-template-columns:130px 1fr 52px 50px;gap:10px;align-items:center}
 .ca-dist.ca-dist-full{grid-template-columns:150px 1fr 70px 60px 110px}
 .ca-icon-btn:focus-visible,.ca-text-btn:focus-visible,[role=button]:focus-visible{outline:2px solid #2f6fb0;outline-offset:2px}
@@ -50,7 +50,7 @@ const round1 = (v) => Math.round(v * 10) / 10;
 const Seg = ({ value, options, onChange }) => (
   <div style={s.seg}>
     {options.map(([key, label]) => (
-      <button key={key} type="button" onClick={() => onChange(key)} style={{ ...s.segBtn, ...(value === key ? s.segOn : null) }}>{label}</button>
+      <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)} style={{ ...s.segBtn, ...(value === key ? s.segOn : null) }}>{label}</button>
     ))}
   </div>
 );
@@ -185,7 +185,7 @@ const ObjectPicker = ({ options, selected, onChange }) => {
             <label key={o.name} style={s.dropRow}>
               <input type="checkbox" checked={selected.includes(o.name)} onChange={() => onChange(toggle(selected, o.name))} />
               <span style={{ flex: 1 }}>{o.name}</span>
-              <span style={s.dropMeta}>{o.requests} зая.</span>
+              <span style={s.dropMeta}>{fmtRequests(o.requests)}</span>
             </label>
           ))}
         </div>
@@ -215,6 +215,7 @@ const ConcreteAnalyticsPage = () => {
   const navigate = useNavigate();
   const [options, setOptions] = useState(null);
   const [filters, setFilters] = useState(INITIAL);
+  const [wdGroup, setWdGroup] = useState("day"); // график 8: «day» — по дням недели, «kind» — по цветам (все подачи, потом плановые, потом отгрузки)
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -244,6 +245,7 @@ const ConcreteAnalyticsPage = () => {
   const set = (patch) => setFilters((f) => ({ ...f, ...patch }));
   const setPeriod = (key) => set({ period: key, ...presetRange(key) });
   const metricName = filters.metric === "plan" ? "план" : "факт";
+  const materialName = { both: "бетон + раствор", concrete: "бетон", mortar: "раствор" }[filters.material];
   const catLabel = (key) => options?.categories.find((c) => c.key === key)?.label || key;
 
   // ---------- ряды для графиков
@@ -348,6 +350,103 @@ const ConcreteAnalyticsPage = () => {
     </div>
   ));
 
+  const hoursTotal = data ? data.submitHours.reduce((sum, h) => sum + h.requests, 0) : 0;
+  const peakHour = data ? data.submitHours.reduce((best, h) => (h.requests > best.requests ? h : best), data.submitHours[0]) : null;
+  const hourLabel = (h) => `${String(h).padStart(2, "0")}:00`;
+  const hoursChart = (h, labels) => (
+    <div role="img" aria-label={`Заявки по часам подачи, 0–23 ч: всего ${fmtNum(hoursTotal)}${hoursTotal ? `, больше всего в ${hourLabel(peakHour.hour)} — ${fmtNum(peakHour.requests)}` : ""}. Значения по часам — в таблице развёрнутого вида.`}>
+      <ResponsiveContainer width="100%" height={h}>
+        <BarChart data={data.submitHours} margin={{ top: labels ? 22 : 10, right: 4, left: 0, bottom: 0 }} barCategoryGap="12%">
+          <CartesianGrid stroke={C.grid} vertical={false} />
+          <XAxis dataKey="hour" tick={axis} interval={0} />
+          <YAxis tick={axis} tickFormatter={fmtNum} width={52} allowDecimals={false} />
+          <Tooltip content={<Tip render={{
+            title: (l) => `${hourLabel(l)}–${String(l).padStart(2, "0")}:59`,
+            rows: (p) => <><Row color={C.concrete} name="Заявок" value={fmtNum(p[0].payload.requests)} /><Row name="Доля" value={`${hoursTotal ? ((100 * p[0].payload.requests) / hoursTotal).toFixed(1).replace(".", ",") : "0,0"}%`} /></>,
+          }} />} />
+          <Bar dataKey="requests" fill={C.concrete}>
+            {labels && <LabelList dataKey="requests" position="top" fontSize={10} fill={C.dark} formatter={fmtNum} />}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+
+  const WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+  const WEEKDAYS_IN = ["в понедельник", "во вторник", "в среду", "в четверг", "в пятницу", "в субботу", "в воскресенье"];
+  const WEEKDAYS_FULL = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"];
+  const WD_SERIES = [["submitted", "Подача заявки", C.age], ["planned", "Плановая дата", C.plan], ["shipped", "Отгрузка", C.green]];
+  const wdTotals = data ? Object.fromEntries(WD_SERIES.map(([k]) => [k, data.weekdayCompare.reduce((sum, d) => sum + d[k], 0)])) : {};
+  const wdPeak = (k) => data.weekdayCompare.reduce((best, d) => (d[k] > best[k] ? d : best), data.weekdayCompare[0]);
+  const weekdaysChart = (h, labels) => {
+    const byKind = wdGroup === "kind";
+    const rows = byKind
+      ? WD_SERIES.flatMap(([k, name, color]) => data.weekdayCompare.map((d) => ({ key: `${k}${d.day}`, name: WEEKDAYS[d.day - 1], day: d.day, kind: k, kindName: name, color, value: d[k] })))
+      : data.weekdayCompare.map((d) => ({ ...d, name: WEEKDAYS[d.day - 1] }));
+    const peaks = new Set(byKind ? WD_SERIES.map(([k]) => `${k}${wdPeak(k).day}`) : []);
+    return (
+      <div role="img" aria-label={`Заявки по дням недели: подача, плановая дата и отгрузка. ${WD_SERIES.map(([k, name]) => `${name}: всего ${fmtNum(wdTotals[k])}${wdTotals[k] ? `, больше всего ${WEEKDAYS_IN[wdPeak(k).day - 1]} — ${fmtNum(wdPeak(k)[k])}` : ""}`).join("; ")}. Значения по дням — в таблице развёрнутого вида.`}>
+        <ResponsiveContainer width="100%" height={h}>
+          <BarChart data={rows} margin={{ top: 24, right: 4, left: 0, bottom: 0 }} barCategoryGap={byKind ? "10%" : "16%"} barGap={2}>
+            <CartesianGrid stroke={C.grid} vertical={false} />
+            <XAxis dataKey="name" tick={axis} interval={0} />
+            <YAxis tick={axis} tickFormatter={fmtNum} width={52} allowDecimals={false} />
+            <Tooltip content={<Tip render={byKind ? {
+              title: (l, p) => `${p[0].payload.kindName}: ${WEEKDAYS_FULL[p[0].payload.day - 1]}`,
+              rows: (p) => <><Row color={p[0].payload.color} name="Заявок" value={fmtNum(p[0].payload.value)} /><Row name="Доля" value={`${wdTotals[p[0].payload.kind] ? ((100 * p[0].payload.value) / wdTotals[p[0].payload.kind]).toFixed(1).replace(".", ",") : "0,0"}%`} /></>,
+            } : {
+              title: (l, p) => WEEKDAYS_FULL[p[0].payload.day - 1].replace(/^./, (c) => c.toUpperCase()),
+              rows: (p) => <>{WD_SERIES.map(([k, name, color]) => <Row key={k} color={color} name={name} value={`${fmtNum(p[0].payload[k])} (${wdTotals[k] ? ((100 * p[0].payload[k]) / wdTotals[k]).toFixed(1).replace(".", ",") : "0,0"}%)`} />)}</>,
+            }} />} />
+            {byKind ? (
+              <Bar dataKey="value">
+                {rows.map((r) => <Cell key={r.key} fill={r.color} fillOpacity={peaks.has(r.key) ? 1 : 0.5} />)}
+                <LabelList dataKey="value" content={({ x, y, width, value }) => (
+                  <text x={x + width / 2} y={y - 6} textAnchor="middle" fontSize={labels ? 11 : 10} fill={C.dark} stroke="none" strokeWidth={0}>{fmtNum(value)}</text>
+                )} />
+              </Bar>
+            ) : WD_SERIES.map(([k, name, color]) => (
+              <Bar key={k} dataKey={k} name={name} fill={color}>
+                <LabelList dataKey={k} position="top" fontSize={labels ? 11 : 10} fill={C.dark} formatter={fmtNum} />
+              </Bar>
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    );
+  };
+  const weekdaysBlock = (h, labels) => (
+    <>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 6 }}>
+        <span style={{ fontSize: 12, color: C.muted }}>Столбики:</span>
+        <Seg value={wdGroup} onChange={setWdGroup} options={[["day", "по дням недели"], ["kind", "по цветам"]]} />
+        {wdGroup === "kind" && <span style={{ fontSize: 12, color: C.muted }}>Яркий столбик — пик</span>}
+      </div>
+      {weekdaysChart(h, labels)}
+    </>
+  );
+
+  const shipTotal = data ? data.shipWeekdays.reduce((sum, d) => sum + d.volume, 0) : 0;
+  const shipPeak = data ? data.shipWeekdays.reduce((best, d) => (d.volume > best.volume ? d : best), data.shipWeekdays[0]) : null;
+  const shipChart = (h, labels) => (
+    <div role="img" aria-label={`Объём отгрузки по дням недели: всего ${fmtNum(shipTotal)} м³${shipTotal ? `, больше всего ${WEEKDAYS_IN[shipPeak.day - 1]} — ${fmtNum(shipPeak.volume)} м³` : ""}. Значения по дням — в таблице развёрнутого вида.`}>
+      <ResponsiveContainer width="100%" height={h}>
+        <BarChart data={data.shipWeekdays.map((d) => ({ ...d, name: WEEKDAYS[d.day - 1] }))} margin={{ top: 24, right: 4, left: 0, bottom: 0 }} barCategoryGap="18%">
+          <CartesianGrid stroke={C.grid} vertical={false} />
+          <XAxis dataKey="name" tick={axis} />
+          <YAxis tick={axis} tickFormatter={fmtK} width={52} allowDecimals={false} />
+          <Tooltip content={<Tip render={{
+            title: (l, p) => WEEKDAYS_FULL[p[0].payload.day - 1].replace(/^./, (c) => c.toUpperCase()),
+            rows: (p) => <><Row color={C.age} name={`Объём (${metricName})`} value={`${fmtNum(p[0].payload.volume)} м³`} /><Row name="Заявок" value={fmtNum(p[0].payload.requests)} /><Row name="Доля" value={`${shipTotal ? ((100 * p[0].payload.volume) / shipTotal).toFixed(1).replace(".", ",") : "0,0"}%`} /></>,
+          }} />} />
+          <Bar dataKey="volume" fill={C.age}>
+            <LabelList dataKey="volume" position="top" fontSize={labels ? 11 : 10} fill={C.dark} formatter={fmtK} />
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+
   const ratingList = (items) => items.map((o, i) => (
     <div key={o.name} role="button" tabIndex={0} aria-pressed={filters.objects.includes(o.name)} onClick={() => set({ objects: toggle(filters.objects, o.name) })}
       onKeyDown={onActivate(() => set({ objects: toggle(filters.objects, o.name) }))}
@@ -358,7 +457,7 @@ const ConcreteAnalyticsPage = () => {
       <span style={s.bar} className="ca-rank-bar"><i style={{ width: `${(100 * o.concrete) / ratingMax}%`, background: C.concrete }} /><i style={{ width: `${(100 * o.mortar) / ratingMax}%`, background: C.mortar }} /></span>
       <span style={s.rankVol}>{fmtNum(o.total)} м³</span>
       <span style={s.rankShare} className="ca-rank-share">{(100 * o.share).toFixed(1).replace(".", ",")}%</span>
-      <span style={s.rankCnt} className="ca-rank-cnt">{fmtNum(o.requests)} зая.</span>
+      <span style={s.rankCnt} className="ca-rank-cnt">{fmtRequests(o.requests)}</span>
       <span style={s.rankAge}>{fmtHours(o.ageHours)}</span>
     </div>
   ));
@@ -474,9 +573,11 @@ const ConcreteAnalyticsPage = () => {
         <div style={{ opacity: loading ? 0.55 : 1, transition: "opacity .15s" }}>
           {/* ---- плитки */}
           <div style={s.kpis}>
-            <div className="ca-kpi" style={s.kpi}><small>Бетон, {metricName}</small><b>{fmtNum(data.totals.concrete.volume)} м³</b><span>{fmtNum(data.totals.concrete.requests)} заявок</span></div>
-            <div className="ca-kpi" style={s.kpi}><small>Раствор, {metricName}</small><b>{fmtNum(data.totals.mortar.volume)} м³</b><span>{fmtNum(data.totals.mortar.requests)} заявок</span></div>
-            <div className="ca-kpi" style={s.kpi}><small>Рекордный месяц</small><b>{data.bestMonth ? `${fmtNum(data.bestMonth.volume)} м³` : "—"}</b><span>{data.bestMonth ? fmtMonthFull(data.bestMonth.month) : "нет данных"}</span></div>
+            <div className="ca-kpi" style={s.kpi}><small>Бетон, {metricName}</small><b>{fmtNum(data.totals.concrete.volume)} м³</b><span>{fmtRequests(data.totals.concrete.requests)}</span></div>
+            <div className="ca-kpi" style={s.kpi}><small>Раствор, {metricName}</small><b>{fmtNum(data.totals.mortar.volume)} м³</b><span>{fmtRequests(data.totals.mortar.requests)}</span></div>
+            <div className="ca-kpi" style={s.kpi}><small>Рекордный месяц, {materialName}</small><b>{data.bestMonth ? `${fmtNum(data.bestMonth.volume)} м³` : "—"}</b><span>{data.bestMonth ? fmtMonthFull(data.bestMonth.month) : "нет данных"}</span></div>
+            <div className="ca-kpi" style={s.kpi}><small>Рекорд за день, бетон</small><b>{data.bestDay.concrete ? `${fmtNum(data.bestDay.concrete.volume)} м³` : "—"}</b><span>{data.bestDay.concrete ? `${fmtDate(data.bestDay.concrete.date)} · ${fmtRequests(data.bestDay.concrete.requests)}` : "нет данных"}</span></div>
+            <div className="ca-kpi" style={s.kpi}><small>Рекорд за день, раствор</small><b>{data.bestDay.mortar ? `${fmtNum(data.bestDay.mortar.volume)} м³` : "—"}</b><span>{data.bestDay.mortar ? `${fmtDate(data.bestDay.mortar.date)} · ${fmtRequests(data.bestDay.mortar.requests)}` : "нет данных"}</span></div>
             <div className="ca-kpi" style={s.kpi}><small>Факт к плану</small><b>{data.ratio.percent === null ? "—" : `${String(data.ratio.percent).replace(".", ",")}%`}</b><span>{fmtNum(data.ratio.fact)} из {fmtNum(data.ratio.plan)} м³</span></div>
             <div className="ca-kpi" style={s.kpi}><small>Средний возраст заявки</small><b>{fmtHours(data.age.avgHours)}</b><span>{data.age.sameDayShare === null ? "нет исполненных" : `${String(data.age.sameDayShare).replace(".", ",")}% — выполнены день в день`}</span></div>
           </div>
@@ -635,6 +736,59 @@ const ConcreteAnalyticsPage = () => {
                 {distList(false)}
               </Card>
             </div>
+          )}
+
+          {/* ---- 6. заявки по часам подачи */}
+          {!noData && (
+            <>
+            <div style={s.row2b}>
+              <Card
+                title="6 · Заявки по часам подачи"
+                hint="Сколько заявок подано в каждый час суток (0–23) за выбранный период; отменённые и заявки без времени подачи не входят"
+                expand={{
+                  file: "zayavki_po_chasam",
+                  hint: hoursTotal ? `Всего ${fmtNum(hoursTotal)} заявок; больше всего подаётся в ${hourLabel(peakHour.hour)}–${String(peakHour.hour).padStart(2, "0")}:59 (${fmtNum(peakHour.requests)}, ${((100 * peakHour.requests) / hoursTotal).toFixed(1).replace(".", ",")}%)` : undefined,
+                  render: () => hoursChart(480, true),
+                  head: ["Час подачи", "Заявок", "Доля, %"],
+                  rows: data.submitHours.map((h) => [hourLabel(h.hour), h.requests, hoursTotal ? round1((100 * h.requests) / hoursTotal) : 0]),
+                  charts: [{ title: "Заявки по часам подачи", kind: "column", from: 0, to: 23, series: [{ col: 1, color: "2F6FB0" }] }],
+                }}
+              >
+                {hoursChart(240, false)}
+              </Card>
+              <Card
+                title="7 · Объём отгрузки по дням недели"
+                hint="Сколько кубометров отгружено в каждый день недели за выбранный период (по выбранному показателю план/факт); отменённые и сверочные записи за месяц не входят"
+                expand={{
+                  file: "obyom_po_dnyam_nedeli",
+                  hint: shipTotal ? `Всего ${fmtNum(shipTotal)} м³; больше всего отгружается ${WEEKDAYS_IN[shipPeak.day - 1]} (${fmtNum(shipPeak.volume)} м³, ${((100 * shipPeak.volume) / shipTotal).toFixed(1).replace(".", ",")}%)` : undefined,
+                  render: () => shipChart(420, true),
+                  head: ["День недели", "Объём, м³", "Заявок", "Доля, %"],
+                  rows: data.shipWeekdays.map((d) => [WEEKDAYS_FULL[d.day - 1].replace(/^./, (c) => c.toUpperCase()), d.volume, d.requests, shipTotal ? round1((100 * d.volume) / shipTotal) : 0]),
+                  charts: [{ title: "Объём отгрузки по дням недели", kind: "column", from: 0, to: 6, series: [{ col: 1, color: "7B5EA7" }] }],
+                }}
+              >
+                {shipChart(240, false)}
+              </Card>
+            </div>
+            <div style={{ marginBottom: 16 }}>
+              <Card
+                title="8 · Заявки по дням недели: подача, плановая дата, отгрузка"
+                legend={WD_SERIES.map(([k, name, color]) => <LegendDot key={k} color={color}>{name}</LegendDot>)}
+                hint="Сколько заявок приходится на каждый день недели: по дню подачи заявки, по дню плановой даты и по дню фактической отгрузки за выбранный период; отменённые и сверочные записи не входят"
+                expand={{
+                  file: "zayavki_po_dnyam_nedeli",
+                  hint: `Всего заявок: подано ${fmtNum(wdTotals.submitted)}, по плановой дате ${fmtNum(wdTotals.planned)}, отгружено ${fmtNum(wdTotals.shipped)}`,
+                  render: () => weekdaysBlock(420, true),
+                  head: ["День недели", "Подача заявки", "Плановая дата", "Отгрузка"],
+                  rows: data.weekdayCompare.map((d) => [WEEKDAYS_FULL[d.day - 1].replace(/^./, (c) => c.toUpperCase()), d.submitted, d.planned, d.shipped]),
+                  charts: [{ title: "Заявки по дням недели", kind: "column", from: 0, to: 6, series: WD_SERIES.map(([, , color], i) => ({ col: i + 1, color: color.slice(1).toUpperCase() })) }],
+                }}
+              >
+                {weekdaysBlock(300, true)}
+              </Card>
+            </div>
+            </>
           )}
         </div>
       )}

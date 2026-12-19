@@ -13,6 +13,7 @@ global.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 const dashboard = {
   totals: { concrete: { volume: 1000, requests: 10 }, mortar: { volume: 50, requests: 4 } },
   bestMonth: { month: "2026-08", volume: 400 },
+  bestDay: { concrete: { date: "2026-07-21", volume: 1242.5, requests: 11 }, mortar: null },
   ratio: { plan: 1100, fact: 1050, percent: 95.5 },
   monthly: [
     { month: "2026-07", material: "Бетон", volume: 600, requests: 5 },
@@ -29,6 +30,10 @@ const dashboard = {
     { name: "Школа", concrete: 300, mortar: 30, total: 330, requests: 8, share: 0.3, ageHours: null },
     { name: "Депо", concrete: 1, mortar: 0, total: 1, requests: 1, share: 0.001, ageHours: 0 },
   ],
+  submitHours: Array.from({ length: 24 }, (_, hour) => ({ hour, requests: hour === 9 ? 40 : hour === 14 ? 25 : 0 })),
+  shipWeekdays: [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, volume: day === 3 ? 900 : 100, requests: 10 })),
+  weekdayCompare: [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, submitted: day === 2 ? 50 : day === 7 ? 5 : 20, planned: 30, shipped: day === 4 ? 70 : 10 })),
+  submitWeekdays: [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, requests: day === 2 ? 50 : day === 7 ? 5 : 20 })),
   unlinked: { volume: 25084, requests: 5 },
   structure: {
     categories: [{ key: "жилые дома", label: "Жилые дома", volume: 800 }, { key: "дороги", label: "Дороги", volume: 200 }],
@@ -172,4 +177,69 @@ test("у графиков есть текстовое описание", async (
   renderPage();
   await screen.findByText("Дороги");
   expect(screen.getAllByRole("img").some((el) => /Динамика по месяцам/.test(el.getAttribute("aria-label")))).toBe(true);
+});
+
+test("график «Заявки по часам подачи»: 24 часа, в развёрнутом виде таблица с долей", async () => {
+  renderPage();
+  await screen.findByText("Дороги");
+  expect(screen.getByText("6 · Заявки по часам подачи")).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: /Заявки по часам подачи.*всего 65.*в 09:00 — 40/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText("Развернуть: 6 · Заявки по часам подачи"));
+  const dialog = screen.getByRole("dialog");
+  expect(within(dialog).getAllByRole("row")).toHaveLength(25);          // шапка + 24 часа
+  expect(dialog).toHaveTextContent("09:00");
+  expect(dialog).toHaveTextContent("61,5");                              // 40 из 65
+});
+
+test("график 8: заявки по дням недели — подача, плановая дата и отгрузка, в развёрнутом виде таблица", async () => {
+  renderPage();
+  await screen.findByText("Дороги");
+  const title = "8 · Заявки по дням недели: подача, плановая дата, отгрузка";
+  expect(screen.getByText(title)).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: /Подача заявки: всего 155, больше всего во вторник — 50; Плановая дата: всего 210.*Отгрузка: всего 130, больше всего в четверг — 70/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText(`Развернуть: ${title}`));
+  const dialog = screen.getByRole("dialog");
+  expect(within(dialog).getAllByRole("row")).toHaveLength(8);           // шапка + 7 дней
+  expect(dialog).toHaveTextContent("Воскресенье");
+  expect(dialog).toHaveTextContent("Плановая дата");
+});
+
+test("плитки «Рекорд за день»: объём, дата и число заявок; нет данных — прочерк", async () => {
+  renderPage();
+  await screen.findByText("Дороги");
+  expect(screen.getByText("Рекорд за день, бетон")).toBeInTheDocument();
+  expect(screen.getByText("1 243 м³")).toBeInTheDocument();
+  expect(screen.getByText("21.07.2026 · 11 заявок")).toBeInTheDocument();
+  expect(screen.getByText("Рекорд за день, раствор")).toBeInTheDocument();
+  expect(screen.getByText("нет данных")).toBeInTheDocument();
+});
+
+test("подписи без сокращений: «заявка/заявки/заявок», рекордный месяц называет материал", async () => {
+  renderPage();
+  await screen.findByText("Дороги");
+  expect(screen.getByText("Рекордный месяц, бетон + раствор")).toBeInTheDocument();
+  expect(screen.queryByText(/зая\./)).toBeNull();
+  fireEvent.click(screen.getByText("Раствор", { selector: "button" }));
+  expect(await screen.findByText("Рекордный месяц, раствор")).toBeInTheDocument();
+});
+
+test("график «Объём отгрузки по дням недели» показан и описывает пик", async () => {
+  renderPage();
+  await screen.findByText("Дороги");
+  expect(screen.getByText("7 · Объём отгрузки по дням недели")).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: /Объём отгрузки по дням недели: всего 1\s?500 м³, больше всего в среду — 900 м³/ })).toBeInTheDocument();
+});
+
+test("график 8: переключатель «по цветам» группирует столбики по виду, описание остаётся", async () => {
+  renderPage();
+  await screen.findByText("Дороги");
+  const byDay = screen.getByRole("button", { name: "по дням недели" });
+  const byKind = screen.getByRole("button", { name: "по цветам" });
+  expect(byDay).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(byKind);
+  expect(byKind).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByText("Яркий столбик — пик")).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: /Подача заявки: всего 155/ })).toBeInTheDocument();
+  fireEvent.click(byDay);
+  expect(screen.queryByText("Яркий столбик — пик")).toBeNull();
 });

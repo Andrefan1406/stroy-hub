@@ -18,6 +18,12 @@ export const fmtK = (v) => {
 };
 // Число с одним знаком после запятой для таблиц («12,5»; со знаком «+12,5»).
 export const fmtPct = (v, signed = false) => `${signed && v > 0 ? "+" : ""}${v.toFixed(1).replace(".", ",")}`;
+// «1 заявка», «2 заявки», «5 заявок», «11 заявок», «21 заявка».
+export const fmtRequests = (n) => {
+  const v = Math.round(n || 0), last = v % 10, two = v % 100;
+  const word = last === 1 && two !== 11 ? "заявка" : last >= 2 && last <= 4 && (two < 12 || two > 14) ? "заявки" : "заявок";
+  return `${v.toLocaleString("ru-RU")} ${word}`;
+};
 export const fmtHours = (v) => (v === null || v === undefined ? "—" : `${v.toFixed(1).replace(".", ",")} ч`);
 export const fmtDate = (iso) => (iso ? iso.split("-").reverse().join(".") : "");
 

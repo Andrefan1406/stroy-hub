@@ -110,6 +110,20 @@ function computeDelay(r) {
   return r.shipment_date > r.planned_delivery_date ? 1 : 0;
 }
 
+// Час подачи заявки (0–23) из «ГГГГ-ММ-ДД чч:мм:сс»; нет времени — null.
+function computeSubmittedHour(submittedAt) {
+  const m = /^\d{4}-\d{2}-\d{2}[ T](\d{2}):/.exec(submittedAt || '');
+  return m ? Number(m[1]) : null;
+}
+
+// День недели подачи: 1 — понедельник … 7 — воскресенье; нет даты — null.
+function computeSubmittedWeekday(submittedAt) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(submittedAt || '');
+  if (!m) return null;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return Number.isNaN(d.getTime()) ? null : ((d.getUTCDay() + 6) % 7) + 1;
+}
+
 function normalizeRow(row) {
   const base = {
     shipment_date: normalizeDate(row['Дата отгрузки']),
@@ -145,7 +159,7 @@ function normalizeRow(row) {
     responsible_phone: row['Телефон'] || null,
     note: row['Примечание'] || null,
   };
-  return { ...base, delay: computeDelay(base), request_key: buildRequestKey(base) };
+  return { ...base, delay: computeDelay(base), submitted_hour: computeSubmittedHour(base.submitted_at), submitted_weekday: computeSubmittedWeekday(base.submitted_at), request_key: buildRequestKey(base) };
 }
 
 function syncConcreteData(rows) {
@@ -155,12 +169,12 @@ function syncConcreteData(rows) {
       shipment_date, shipment_date_raw, category, material, object_name,
       block_position, grade_class, volume_planned_m3, volume_actual_m3, execution_note,
       planned_delivery_date, submitted_at, geo_approved, energy_approved, responsible_name, responsible_phone,
-      note, request_key, delay
+      note, request_key, delay, submitted_hour, submitted_weekday
     ) VALUES (
       @shipment_date, @shipment_date_raw, @category, @material, @object_name,
       @block_position, @grade_class, @volume_planned_m3, @volume_actual_m3, @execution_note,
       @planned_delivery_date, @submitted_at, @geo_approved, @energy_approved, @responsible_name, @responsible_phone,
-      @note, @request_key, @delay
+      @note, @request_key, @delay, @submitted_hour, @submitted_weekday
     )
   `);
   const upsertMeta = db.prepare(`
@@ -196,4 +210,4 @@ function startConcreteSync() {
   }, { timezone: SYNC_TZ });
 }
 
-module.exports = { startConcreteSync, runSyncOnce, computeDelay, CSV_URL };
+module.exports = { startConcreteSync, runSyncOnce, computeDelay, computeSubmittedHour, computeSubmittedWeekday, CSV_URL };

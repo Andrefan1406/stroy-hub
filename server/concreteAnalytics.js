@@ -136,6 +136,15 @@ function getDashboard(db, rawFilters, today = todayInAlmaty()) {
   }
   totals.concrete.volume = round1(totals.concrete.volume);
   totals.mortar.volume = round1(totals.mortar.volume);
+  // Рекордный день по материалу. Сводные записи 2024 года («Общий за месяц», «Разница … между журналом
+  // и отчётом БРУ») — не отгрузки за один день, а сверка за месяц, поэтому в рекорд дня не входят.
+  const bestDayOf = (material) => all(`
+    SELECT ${DATE_EXPR} AS date, ROUND(SUM(COALESCE(${col}, 0)), 1) AS volume, COUNT(*) AS requests
+    FROM concrete_orders WHERE ${main.sql} AND material = ? AND object_name <> ? AND object_name NOT LIKE 'Разница%'
+    GROUP BY date ORDER BY volume DESC LIMIT 1
+  `, [...main.params, material, UNLINKED_OBJECT])[0] || null;
+  const bestDay = { concrete: bestDayOf(MATERIALS.concrete), mortar: bestDayOf(MATERIALS.mortar) };
+
   let bestMonth = null;
   for (const [month, volume] of monthSum) if (!bestMonth || volume > bestMonth.volume) bestMonth = { month, volume: round1(volume) };
 
@@ -198,6 +207,36 @@ function getDashboard(db, rawFilters, today = todayInAlmaty()) {
     SELECT ROUND(AVG(${AGE_HOURS}), 1) AS avg, COUNT(*) AS n, SUM(CASE WHEN ${AGE_HOURS} = 0 THEN 1 ELSE 0 END) AS sameDay
     FROM concrete_orders WHERE ${main.sql} AND ${AGED}
   `, main.params)[0];
+  // заявки по часу подачи (0–23); без времени подачи в график не попадают
+  const hourRows = new Map(all(`
+    SELECT submitted_hour AS hour, COUNT(*) AS requests FROM concrete_orders WHERE ${main.sql} AND submitted_hour IS NOT NULL GROUP BY submitted_hour
+  `, main.params).map((r) => [r.hour, r.requests]));
+  const submitHours = Array.from({ length: 24 }, (_, hour) => ({ hour, requests: hourRows.get(hour) || 0 }));
+
+  // заявки по дню недели подачи: 1 — понедельник … 7 — воскресенье
+  const weekdayRows = new Map(all(`
+    SELECT submitted_weekday AS day, COUNT(*) AS requests FROM concrete_orders WHERE ${main.sql} AND submitted_weekday IS NOT NULL GROUP BY submitted_weekday
+  `, main.params).map((r) => [r.day, r.requests]));
+  const submitWeekdays = Array.from({ length: 7 }, (_, i) => ({ day: i + 1, requests: weekdayRows.get(i + 1) || 0 }));
+
+  // объём по дню недели отгрузки (дата отгрузки, иначе плановая); месячные сверочные записи без реального дня не считаем
+  const shipRows = new Map(all(`
+    SELECT (CAST(strftime('%w', substr(${DATE_EXPR}, 1, 10)) AS INTEGER) + 6) % 7 + 1 AS day, ROUND(SUM(COALESCE(${col}, 0)), 1) AS volume, COUNT(*) AS requests
+    FROM concrete_orders WHERE ${main.sql} AND object_name <> ? AND object_name NOT LIKE 'Разница%' AND ${DATE_EXPR} IS NOT NULL AND LENGTH(${DATE_EXPR}) >= 10 GROUP BY day
+  `, [...main.params, UNLINKED_OBJECT]).map((r) => [r.day, r]));
+  const shipWeekdays = Array.from({ length: 7 }, (_, i) => ({ day: i + 1, volume: shipRows.get(i + 1)?.volume || 0, requests: shipRows.get(i + 1)?.requests || 0 }));
+
+  // число заявок по дню недели плановой даты и по дню недели фактической отгрузки (только исполненные, без сверочных записей)
+  const weekdayOf = (field) => new Map(all(`
+    SELECT (CAST(strftime('%w', substr(${field}, 1, 10)) AS INTEGER) + 6) % 7 + 1 AS day, COUNT(*) AS requests
+    FROM concrete_orders WHERE ${main.sql} AND object_name <> ? AND object_name NOT LIKE 'Разница%' AND ${field} IS NOT NULL AND LENGTH(${field}) >= 10 GROUP BY day
+  `, [...main.params, UNLINKED_OBJECT]).map((r) => [r.day, r.requests]));
+  const plannedMap = weekdayOf('planned_delivery_date');
+  const shippedMap = weekdayOf('shipment_date');
+  const weekdayCompare = Array.from({ length: 7 }, (_, i) => ({
+    day: i + 1, submitted: weekdayRows.get(i + 1) || 0, planned: plannedMap.get(i + 1) || 0, shipped: shippedMap.get(i + 1) || 0,
+  }));
+
   const ageMonthly = all(`
     SELECT substr(planned_delivery_date, 1, 7) AS month, ROUND(AVG(${AGE_HOURS}), 1) AS hours, COUNT(*) AS requests
     FROM concrete_orders WHERE ${main.sql} AND ${AGED} GROUP BY month ORDER BY month
@@ -221,6 +260,7 @@ function getDashboard(db, rawFilters, today = todayInAlmaty()) {
     filters: f,
     totals,
     bestMonth,
+    bestDay,
     ratio: { plan: round1(planSum), fact: round1(factSum), percent: planSum ? Math.round((1000 * factSum) / planSum) / 10 : null },
     monthly,
     planFact,
@@ -234,6 +274,10 @@ function getDashboard(db, rawFilters, today = todayInAlmaty()) {
       gradesAll: grades,
       gradesMaterial,
     },
+    submitHours,
+    submitWeekdays,
+    shipWeekdays,
+    weekdayCompare,
     age: {
       avgHours: ageTotal.avg,
       requests: ageTotal.n,
