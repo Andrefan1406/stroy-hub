@@ -1,0 +1,641 @@
+// Дашборд «Аналитика по бетону и раствору» (только админ): фильтры сверху (объекты, период,
+// материал, план/факт, категории и марки чипами), плитки и пять блоков — динамика, рейтинг
+// объектов, структура, план и факт, возраст заявок. Все цифры считает сервер
+// (server/concreteAnalytics.js) под выбранные фильтры; клик по объекту, категории или марке
+// добавляет чип в фильтр и пересчитывает страницу.
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  Bar, CartesianGrid, Cell, ComposedChart, LabelList, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, BarChart,
+} from "recharts";
+import { downloadExcel } from "./concreteAnalyticsExcel";
+import { fetchAnalytics, fetchAnalyticsObjects, fetchAnalyticsOptions } from "./concreteAnalyticsApi";
+import {
+  AGE_BUCKET_LABELS, ageCap, buildDynamics, buildPlanFact, buildYearCompare, fmtDate, fmtHours, fmtK, fmtMonth, fmtMonthFull, fmtNum, presetRange, toggle,
+} from "./concreteAnalyticsUtils";
+
+const C = { concrete: "#2f6fb0", mortar: "#e8892b", plan: "#b9c1cd", dark: "#2b3a55", green: "#1f9d6b", age: "#7b5ea7", red: "#c0392b", grid: "#e6e9ef", muted: "#6b778c" };
+const YEAR_COLORS = ["#a9b4c6", "#5f86b8", "#14325c", "#7aa6d6"];
+const CAT_COLORS = ["#2f6fb0", "#5f9bd1", "#8fc0e6", "#e8892b", "#f3b36b", "#9aa5b8", "#c9d0db"];
+const PERIODS = [["month", "Месяц"], ["quarter", "Квартал"], ["year", "Год"], ["all", "Всё время"]];
+const INITIAL = { objects: [], categories: [], grades: [], material: "both", metric: "fact", period: "all", from: "", to: "" };
+
+const KPI_CSS = `.ca-kpi small{color:#6b778c;font-size:12px}.ca-kpi b{font-size:28px;color:#2b3a55;margin:3px 0 2px}.ca-kpi span{font-size:12px;color:#6b778c}`;
+
+const axis = { fontSize: 11, fill: C.muted };
+const round1 = (v) => Math.round(v * 10) / 10;
+
+// ---------- мелкие элементы интерфейса
+const Seg = ({ value, options, onChange }) => (
+  <div style={s.seg}>
+    {options.map(([key, label]) => (
+      <button key={key} type="button" onClick={() => onChange(key)} style={{ ...s.segBtn, ...(value === key ? s.segOn : null) }}>{label}</button>
+    ))}
+  </div>
+);
+
+const Chip = ({ children, onRemove, muted, title }) => (
+  <span style={muted ? { ...s.chip, opacity: 0.55 } : s.chip} title={title}>{children}<button type="button" onClick={onRemove} style={s.chipX} aria-label="Убрать">×</button></span>
+);
+
+// Карточка графика. expand = { render, head, rows, file, charts?, hint?, showTable? } — тогда в углу появляется кнопка
+// «развернуть»: график открывается на весь экран в более подробном виде (render), с таблицей и выгрузкой в Excel (данные и диаграммы).
+const Card = ({ title, hint, legend, children, style, expand }) => {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
+  }, [open]);
+  return (
+    <div style={{ ...s.card, ...style }}>
+      <div style={s.cardHead}>
+        <h3 style={s.cardTitle}>{title}</h3>
+        {expand && <button type="button" style={s.iconBtn} onClick={() => setOpen(true)} aria-label={`Развернуть: ${title}`} title="Развернуть на весь экран">⤢</button>}
+      </div>
+      {hint && <div style={s.hint}>{hint}</div>}
+      {legend && <div style={s.legend}>{legend}</div>}
+      {children}
+      {expand && open && (
+        <div style={s.overlay} role="dialog" aria-modal="true" aria-label={title}>
+          <div style={s.overlayPanel}>
+            <div style={s.cardHead}>
+              <h2 style={{ ...s.cardTitle, fontSize: 20 }}>{title}</h2>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button type="button" style={s.textBtn} onClick={() => downloadExcel(expand.file, expand.head, expand.rows, expand.charts)}>Скачать Excel</button>
+                <button type="button" style={s.textBtn} onClick={() => setOpen(false)} aria-label="Свернуть">Свернуть ✕</button>
+              </div>
+            </div>
+            <div style={s.hint}>{expand.hint || hint}</div>
+            {legend && <div style={s.legend}>{legend}</div>}
+            {expand.render()}
+            {expand.showTable !== false && (
+              <div style={{ overflowX: "auto", marginTop: 18 }}>
+                <table style={s.table}>
+                  <thead><tr>{expand.head.map((h, i) => <th key={h} style={{ ...s.th, textAlign: i ? "right" : "left" }}>{h}</th>)}</tr></thead>
+                  <tbody>{expand.rows.map((r, ri) => <tr key={ri}>{r.map((c, i) => <td key={i} style={{ ...s.td, textAlign: i ? "right" : "left" }}>{c === null || c === undefined || c === "" ? "—" : typeof c === "number" ? (Number.isInteger(c) ? fmtNum(c) : String(c).replace(".", ",")) : c}</td>)}</tr>)}</tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const LegendDot = ({ color, children }) => <span style={s.legendItem}><i style={{ ...s.dot, background: color }} />{children}</span>;
+
+const Tip = ({ active, payload, label, render }) => {
+  if (!active || !payload || !payload.length) return null;
+  return <div style={s.tooltip}><div style={{ fontWeight: 700, marginBottom: 4 }}>{render.title(label, payload)}</div>{render.rows(payload)}</div>;
+};
+
+const Row = ({ color, name, value }) => (
+  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+    {color && <i style={{ ...s.dot, background: color }} />}<span>{name}: {value}</span>
+  </div>
+);
+
+// ---------- выбор объектов: поиск + множественный выбор
+const ObjectPicker = ({ options, selected, onChange }) => {
+  const available = useMemo(() => new Set(options.map((o) => o.name)), [options]);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const ref = useRef(null);
+  useEffect(() => {
+    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, []);
+  const list = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return options.filter((o) => !q || o.name.toLowerCase().includes(q)).slice(0, 60);
+  }, [options, query]);
+  return (
+    <div style={{ position: "relative" }} ref={ref}>
+      <div style={s.multi} onClick={() => setOpen(true)}>
+        {selected.map((name) => {
+          const empty = !available.has(name);
+          return <Chip key={name} muted={empty} title={empty ? "Нет данных за выбранный период и фильтры" : undefined} onRemove={() => onChange(selected.filter((n) => n !== name))}>{name}{empty ? " · нет данных" : ""}</Chip>;
+        })}
+        <input
+          value={query}
+          onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+          onFocus={() => setOpen(true)}
+          placeholder={selected.length ? "Добавить…" : `Все объекты · выбрать из ${options.length}…`}
+          style={s.multiInput}
+        />
+      </div>
+      {open && (
+        <div style={s.dropdown}>
+          {!list.length && <div style={s.dropEmpty}>Ничего не найдено</div>}
+          {list.map((o) => (
+            <label key={o.name} style={s.dropRow}>
+              <input type="checkbox" checked={selected.includes(o.name)} onChange={() => onChange(toggle(selected, o.name))} />
+              <span style={{ flex: 1 }}>{o.name}</span>
+              <span style={s.dropMeta}>{o.requests} зая.</span>
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ---------- столбик возраста: слишком высокий обрезается разрывом и подписывается настоящим значением
+const makeAgeBar = (cap) => function AgeBar({ x, y, width, height, payload }) {
+  if (!height || height <= 0) return null;
+  const over = payload.hours > cap;
+  const fill = payload.hours >= 48 ? C.red : C.age;
+  if (!over) return <rect x={x} y={y} width={width} height={height} fill={fill} />;
+  const cut = y + 12;
+  return (
+    <g>
+      <rect x={x} y={y} width={width} height={Math.max(0, cut - y - 3)} fill={fill} />
+      <rect x={x} y={cut + 5} width={width} height={Math.max(0, height - 17)} fill={fill} />
+      <polyline points={`${x - 3},${cut + 4} ${x + width * 0.25},${cut - 2} ${x + width * 0.5},${cut + 4} ${x + width * 0.75},${cut - 2} ${x + width + 3},${cut + 4}`} fill="none" stroke="#fff" strokeWidth="3" />
+      <text x={x + width + 6} y={y + 9} fontSize="11" fontWeight="700" fill={fill}>{fmtHours(payload.hours)}</text>
+    </g>
+  );
+};
+
+const ConcreteAnalyticsPage = () => {
+  const navigate = useNavigate();
+  const [options, setOptions] = useState(null);
+  const [filters, setFilters] = useState(INITIAL);
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const requestId = useRef(0);
+
+  useEffect(() => { fetchAnalyticsOptions().then(setOptions).catch((err) => setError(err.message)); }, []);
+
+  useEffect(() => {
+    const id = ++requestId.current;
+    setLoading(true);
+    fetchAnalytics(filters)
+      .then((d) => { if (id === requestId.current) { setData(d); setError(""); } })
+      .catch((err) => { if (id === requestId.current) setError(err.message); })
+      .finally(() => { if (id === requestId.current) setLoading(false); });
+  }, [filters]);
+
+  // список объектов зависит от всех фильтров, кроме самого выбора объектов
+  const [objectList, setObjectList] = useState(null);
+  const { objects: _selected, ...objectFilters } = filters;
+  const objectKey = JSON.stringify(objectFilters);
+  useEffect(() => {
+    let alive = true;
+    fetchAnalyticsObjects(JSON.parse(objectKey)).then((list) => { if (alive) setObjectList(list); }).catch(() => { if (alive) setObjectList(null); });
+    return () => { alive = false; };
+  }, [objectKey]);
+
+  const set = (patch) => setFilters((f) => ({ ...f, ...patch }));
+  const setPeriod = (key) => set({ period: key, ...presetRange(key) });
+  const metricName = filters.metric === "plan" ? "план" : "факт";
+  const catLabel = (key) => options?.categories.find((c) => c.key === key)?.label || key;
+
+  // ---------- ряды для графиков
+  const dynamics = useMemo(() => (data ? buildDynamics(data.monthly) : []), [data]);
+  const yearCompare = useMemo(() => buildYearCompare(dynamics), [dynamics]);
+  const planFact = useMemo(() => (data ? buildPlanFact(data.planFact) : []), [data]);
+  const percents = planFact.map((r) => r.percent).filter((p) => p !== null);
+  const percentMin = percents.length ? Math.max(0, Math.floor(Math.min(...percents) / 5) * 5) : 80;
+  const percentMax = percents.length ? Math.max(100, Math.ceil(Math.max(...percents) / 5) * 5) : 100;
+  const ageRows = useMemo(() => (data ? data.age.monthly.map((r) => ({ ...r, label: fmtMonth(r.month) })) : []), [data]);
+  const cap = ageCap(ageRows.map((r) => r.hours));
+  const AgeBar = useMemo(() => makeAgeBar(cap), [cap]);
+  const ratingMax = data?.rating[0]?.total || 1;
+  const distMax = data ? Math.max(1, ...data.age.distribution.map((b) => b.requests)) : 1;
+  const distTotal = data ? data.age.distribution.reduce((sum, b) => sum + b.requests, 0) : 0;
+  const noData = data && !dynamics.length;
+  const catTotalAll = data ? data.structure.categoriesAll.reduce((sum, c) => sum + c.volume, 0) : 0;
+  const gradesTotalAll = data ? data.structure.gradesAll.reduce((sum, g) => sum + g.volume, 0) : 0;
+
+  // ---------- графики в обычном и развёрнутом виде (в развёрнутом выше, с подписями значений)
+  const dynamicsChart = (h, labels) => (
+    <ResponsiveContainer width="100%" height={h}>
+      <ComposedChart data={dynamics.map((d) => ({ ...d, total: Math.round(d.total) }))} margin={{ top: labels ? 26 : 10, right: 4, left: 0, bottom: 0 }}>
+        <CartesianGrid stroke={C.grid} vertical={false} />
+        <XAxis dataKey="month" tickFormatter={fmtMonth} tick={axis} minTickGap={labels ? 8 : 28} />
+        <YAxis yAxisId="l" tick={axis} tickFormatter={fmtNum} width={52} />
+        <YAxis yAxisId="r" orientation="right" tick={axis} tickFormatter={(v) => `${Math.round(v / 1000)}k`} width={44} />
+        <Tooltip content={<Tip render={{
+          title: (l) => fmtMonthFull(l),
+          rows: (p) => { const d = p[0].payload; return (<><Row color={C.concrete} name="Бетон" value={`${fmtNum(d.concrete)} м³`} /><Row color={C.mortar} name="Раствор" value={`${fmtNum(d.mortar)} м³`} /><Row color={C.dark} name="Накоплено" value={`${fmtNum(d.cumulative)} м³`} /></>); },
+        }} />} />
+        <Bar yAxisId="l" dataKey="concrete" stackId="a" fill={C.concrete} />
+        <Bar yAxisId="l" dataKey="mortar" stackId="a" fill={C.mortar}>
+          {labels && <LabelList dataKey="total" position="top" formatter={fmtK} fontSize={10} fill={C.dark} angle={dynamics.length > 20 ? -90 : 0} offset={dynamics.length > 20 ? 14 : 5} />}
+        </Bar>
+        <Line yAxisId="r" dataKey="cumulative" stroke={C.dark} strokeWidth={2.2} dot={false} />
+      </ComposedChart>
+    </ResponsiveContainer>
+  );
+
+  const yearChart = (h, labels) => (
+    <ResponsiveContainer width="100%" height={h}>
+      <BarChart data={yearCompare.rows} margin={{ top: labels ? 22 : 10, right: 4, left: 0, bottom: 0 }} barCategoryGap="14%">
+        <CartesianGrid stroke={C.grid} vertical={false} />
+        <XAxis dataKey="name" tick={axis} />
+        <YAxis tick={axis} tickFormatter={fmtNum} width={52} />
+        <Tooltip content={<Tip render={{
+          title: (l) => l,
+          rows: (p) => p.map((x) => <Row key={x.dataKey} color={x.color} name={x.dataKey} value={`${fmtNum(x.value)} м³`} />),
+        }} />} />
+        {yearCompare.years.map((y, i) => (
+          <Bar key={y} dataKey={y} fill={YEAR_COLORS[i % YEAR_COLORS.length]}>
+            {labels && <LabelList dataKey={y} position="top" formatter={fmtK} fontSize={10} fill={C.dark} angle={-90} offset={14} />}
+          </Bar>
+        ))}
+      </BarChart>
+    </ResponsiveContainer>
+  );
+
+  const planFactChart = (h, labels) => (
+    <ResponsiveContainer width="100%" height={h}>
+      <ComposedChart data={planFact} margin={{ top: labels ? 22 : 10, right: 4, left: 0, bottom: 0 }}>
+        <CartesianGrid stroke={C.grid} vertical={false} />
+        <XAxis dataKey="month" tickFormatter={fmtMonth} tick={axis} minTickGap={labels ? 8 : 28} />
+        <YAxis yAxisId="l" tick={axis} tickFormatter={fmtNum} width={52} />
+        <YAxis yAxisId="r" orientation="right" domain={[percentMin, percentMax]} allowDecimals={false} tick={axis} tickFormatter={(v) => `${Math.round(v)}%`} width={44} />
+        <Tooltip content={<Tip render={{
+          title: (l) => fmtMonthFull(l),
+          rows: (p) => { const d = p[0].payload; return (<><Row color={C.plan} name="План" value={`${fmtNum(d.plan)} м³`} /><Row color={C.concrete} name="Факт" value={`${fmtNum(d.fact)} м³`} /><Row color={C.green} name="Исполнение" value={d.percent === null ? "—" : `${String(d.percent).replace(".", ",")}%`} /></>); },
+        }} />} />
+        <Bar yAxisId="l" dataKey="plan" fill={C.plan} />
+        <Bar yAxisId="l" dataKey="fact" fill={C.concrete}>
+          {labels && <LabelList dataKey="fact" position="top" formatter={fmtK} fontSize={10} fill={C.dark} angle={-90} offset={14} />}
+        </Bar>
+        <Line yAxisId="r" dataKey="percent" stroke={C.green} strokeWidth={2} dot={labels ? { r: 3 } : false} connectNulls />
+      </ComposedChart>
+    </ResponsiveContainer>
+  );
+
+  const ageChart = (h) => (ageRows.length === 0 ? <div style={s.muted}>Нет исполненных заявок за период</div> : (
+    <ResponsiveContainer width="100%" height={h}>
+      <BarChart data={ageRows} margin={{ top: 10, right: 60, left: 0, bottom: 0 }}>
+        <CartesianGrid stroke={C.grid} vertical={false} />
+        <XAxis dataKey="month" tickFormatter={fmtMonth} tick={axis} minTickGap={h > 300 ? 8 : 28} />
+        <YAxis domain={[0, cap]} allowDataOverflow tick={axis} tickFormatter={(v) => `${v} ч`} width={52} />
+        <Tooltip content={<Tip render={{
+          title: (l) => fmtMonthFull(l),
+          rows: (p) => <><Row name="Средний возраст" value={fmtHours(p[0].payload.hours)} /><Row name="Заявок" value={fmtNum(p[0].payload.requests)} /></>,
+        }} />} />
+        {data.age.avgHours !== null && <ReferenceLine y={Math.min(data.age.avgHours, cap)} stroke={C.dark} strokeDasharray="5 4" label={{ value: `в среднем ${fmtHours(data.age.avgHours)}`, position: "right", fontSize: 11, fill: C.dark }} />}
+        <Bar dataKey="hours" shape={<AgeBar />} />
+      </BarChart>
+    </ResponsiveContainer>
+  ));
+
+  const ratingList = (items) => items.map((o, i) => (
+    <div key={o.name} role="button" tabIndex={0} onClick={() => set({ objects: toggle(filters.objects, o.name) })}
+      onKeyDown={(e) => { if (e.key === "Enter") set({ objects: toggle(filters.objects, o.name) }); }}
+      style={{ ...s.rank, ...(filters.objects.includes(o.name) ? s.rankSel : null) }}>
+      <span style={s.rankN}>{i + 1}</span>
+      <span style={s.rankName} title={o.name}>{o.name}</span>
+      <span style={s.bar}><i style={{ width: `${(100 * o.concrete) / ratingMax}%`, background: C.concrete }} /><i style={{ width: `${(100 * o.mortar) / ratingMax}%`, background: C.mortar }} /></span>
+      <span style={s.rankVol}>{fmtNum(o.total)} м³</span>
+      <span style={s.rankShare}>{(100 * o.share).toFixed(1).replace(".", ",")}%</span>
+      <span style={s.rankCnt}>{fmtNum(o.requests)} зая.</span>
+      <span style={s.rankAge}>{fmtHours(o.ageHours)}</span>
+    </div>
+  ));
+
+  const structureBlock = (cats, grades, donut) => {
+    const total = cats.reduce((sum, c) => sum + c.volume, 0);
+    const gMax = grades[0]?.volume || 1;
+    return (
+      <>
+        <div style={s.donutRow}>
+          <div style={{ width: donut, height: donut, flex: "none", position: "relative" }}>
+            <div style={s.donutCenter}><b style={{ fontSize: donut > 200 ? 28 : 22, color: C.dark }}>{fmtK(total)}</b><span>м³ всего</span></div>
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={cats} dataKey="volume" nameKey="label" innerRadius={donut * 0.27} outerRadius={donut * 0.45} startAngle={90} endAngle={-270} stroke="none"
+                  onClick={(e) => e && e.key && set({ categories: toggle(filters.categories, e.key) })}>
+                  {cats.map((c, i) => <Cell key={c.label} fill={CAT_COLORS[i % CAT_COLORS.length]} style={{ cursor: c.key ? "pointer" : "default" }} />)}
+                </Pie>
+                <Tooltip formatter={(v) => `${fmtNum(v)} м³`} />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div style={{ flex: 1 }}>
+            {cats.map((c, i) => (
+              <div key={c.label} role="button" tabIndex={0} onClick={() => c.key && set({ categories: toggle(filters.categories, c.key) })}
+                style={{ ...s.catRow, ...(filters.categories.includes(c.key) ? s.rankSel : null), cursor: c.key ? "pointer" : "default" }}>
+                <i style={{ ...s.dot, background: CAT_COLORS[i % CAT_COLORS.length] }} />
+                <span style={{ flex: 1 }}>{c.label}</span>
+                <span style={s.catVol}>{donut > 200 ? `${fmtNum(c.volume)}` : fmtK(c.volume)} м³</span>
+                <b style={s.catPct}>{total ? (donut > 200 ? ((100 * c.volume) / total).toFixed(1).replace(".", ",") : Math.round((100 * c.volume) / total)) : 0}%</b>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div style={s.subTitle}>Марки {data.structure.gradesMaterial === "Раствор" ? "раствора" : "бетона"}</div>
+        {grades.map((g) => (
+          <div key={g.grade} role="button" tabIndex={0} onClick={() => set({ grades: toggle(filters.grades, g.grade) })}
+            style={{ ...s.gradeRow, ...(filters.grades.includes(g.grade) ? s.rankSel : null) }}>
+            <span style={{ fontWeight: 600 }}>{g.grade}</span>
+            <span style={s.bar}><i style={{ width: `${(100 * g.volume) / gMax}%`, background: C.concrete }} /></span>
+            <span style={s.rankVol}>{fmtNum(g.volume)} м³</span>
+          </div>
+        ))}
+      </>
+    );
+  };
+
+  const distList = (full) => {
+    let acc = 0;
+    return data.age.distribution.map((b) => {
+      acc += b.requests;
+      return (
+        <div key={b.bucket} style={full ? { ...s.distRow, gridTemplateColumns: "150px 1fr 70px 60px 110px" } : s.distRow}>
+          <span style={{ fontSize: 12, fontWeight: 600 }}>{AGE_BUCKET_LABELS[b.bucket]}</span>
+          <span style={s.bar}><i style={{ width: `${(100 * b.requests) / distMax}%`, background: C.age }} /></span>
+          <span style={s.rankVol}>{fmtNum(b.requests)}</span>
+          <span style={s.rankShare}>{distTotal ? ((100 * b.requests) / distTotal).toFixed(1).replace(".", ",") : "0,0"}%</span>
+          {full && <span style={s.rankCnt}>накоп. {distTotal ? ((100 * acc) / distTotal).toFixed(1).replace(".", ",") : "0,0"}%</span>}
+        </div>
+      );
+    });
+  };
+
+
+  return (
+    <div style={s.page}>
+      <style>{KPI_CSS}</style>
+      <div style={s.top}>
+        <div>
+          <button type="button" onClick={() => navigate("/admin")} style={s.back}>← Назад</button>
+          <h1 style={s.title}>Аналитика по бетону и раствору</h1>
+          <div style={s.sub}>Данные с {fmtDate(options?.dataStart)} · отменённые заявки не учитываются</div>
+        </div>
+        {loading && <div style={s.sub}>Обновление…</div>}
+      </div>
+
+      {/* ---- фильтры */}
+      <div style={s.filters}>
+        <div style={{ ...s.f, flex: "1 1 360px" }}>
+          <label style={s.label}>Объекты</label>
+          <ObjectPicker options={objectList || options?.objects || []} selected={filters.objects} onChange={(objects) => set({ objects })} />
+        </div>
+        <div style={s.f}><label style={s.label}>Период</label><Seg value={filters.period} options={PERIODS} onChange={setPeriod} /></div>
+        <div style={s.f}>
+          <label style={s.label}>Свой диапазон</label>
+          <div style={s.dates}>
+            <input type="date" value={filters.from} onChange={(e) => set({ from: e.target.value, period: "custom" })} style={s.date} />
+            <span>—</span>
+            <input type="date" value={filters.to} onChange={(e) => set({ to: e.target.value, period: "custom" })} style={s.date} />
+          </div>
+        </div>
+        <div style={s.f}><label style={s.label}>Материал</label><Seg value={filters.material} options={[["concrete", "Бетон"], ["mortar", "Раствор"], ["both", "Оба"]]} onChange={(material) => set({ material })} /></div>
+        <div style={s.f}><label style={s.label}>Показатель</label><Seg value={filters.metric} options={[["plan", "План"], ["fact", "Факт"]]} onChange={(metric) => set({ metric })} /></div>
+        {(filters.categories.length > 0 || filters.grades.length > 0) && (
+          <div style={{ ...s.f, flexBasis: "100%" }}>
+            <label style={s.label}>Выбрано кликом по графикам</label>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {filters.categories.map((k) => <Chip key={`c${k}`} onRemove={() => set({ categories: filters.categories.filter((x) => x !== k) })}>Категория: {catLabel(k)}</Chip>)}
+              {filters.grades.map((g) => <Chip key={`g${g}`} onRemove={() => set({ grades: filters.grades.filter((x) => x !== g) })}>Марка: {g}</Chip>)}
+              <button type="button" style={s.reset} onClick={() => set({ categories: [], grades: [] })}>Сбросить</button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {error && <div style={s.error}>{error}</div>}
+      {!data && !error && <div style={s.sub}>Загрузка…</div>}
+
+      {data && (
+        <div style={{ opacity: loading ? 0.55 : 1, transition: "opacity .15s" }}>
+          {/* ---- плитки */}
+          <div style={s.kpis}>
+            <div className="ca-kpi" style={s.kpi}><small>Бетон, {metricName}</small><b>{fmtNum(data.totals.concrete.volume)} м³</b><span>{fmtNum(data.totals.concrete.requests)} заявок</span></div>
+            <div className="ca-kpi" style={s.kpi}><small>Раствор, {metricName}</small><b>{fmtNum(data.totals.mortar.volume)} м³</b><span>{fmtNum(data.totals.mortar.requests)} заявок</span></div>
+            <div className="ca-kpi" style={s.kpi}><small>Рекордный месяц</small><b>{data.bestMonth ? `${fmtNum(data.bestMonth.volume)} м³` : "—"}</b><span>{data.bestMonth ? fmtMonthFull(data.bestMonth.month) : "нет данных"}</span></div>
+            <div className="ca-kpi" style={s.kpi}><small>Факт к плану</small><b>{data.ratio.percent === null ? "—" : `${String(data.ratio.percent).replace(".", ",")}%`}</b><span>{fmtNum(data.ratio.fact)} из {fmtNum(data.ratio.plan)} м³</span></div>
+            <div className="ca-kpi" style={s.kpi}><small>Средний возраст заявки</small><b>{fmtHours(data.age.avgHours)}</b><span>{data.age.sameDayShare === null ? "нет исполненных" : `${String(data.age.sameDayShare).replace(".", ",")}% — выполнены день в день`}</span></div>
+          </div>
+
+          {noData && <div style={s.empty}>За выбранный период и фильтры данных нет.</div>}
+
+          {/* ---- 1. динамика */}
+          {!noData && (
+            <div style={s.row2}>
+              <Card
+                title="1 · Динамика по месяцам"
+                hint="Столбики — объём за месяц (левая шкала), линия — накопление за выбранный период (правая шкала)"
+                legend={<><LegendDot color={C.concrete}>Бетон</LegendDot><LegendDot color={C.mortar}>Раствор</LegendDot><LegendDot color={C.dark}>Накоплено</LegendDot></>}
+                expand={{
+                  file: "dinamika_po_mesyacam",
+                  render: () => dynamicsChart(480, true),
+                  head: ["Месяц", "Бетон, м³", "Раствор, м³", "Всего, м³", "Накоплено, м³", "К пред. месяцу, %"],
+                  rows: dynamics.map((d, i) => [fmtMonthFull(d.month), Math.round(d.concrete), Math.round(d.mortar), Math.round(d.total), Math.round(d.cumulative), i && dynamics[i - 1].total ? round1((100 * (d.total - dynamics[i - 1].total)) / dynamics[i - 1].total) : null]),
+                  charts: [{ title: "Динамика по месяцам, м³", kind: "column", stacked: true, from: 0, to: dynamics.length - 1, series: [{ col: 1, color: "2F6FB0" }, { col: 2, color: "E8892B" }, { col: 4, type: "line", secondary: true, color: "2B3A55" }] }],
+                }}
+              >
+                {dynamicsChart(270, false)}
+              </Card>
+              <Card
+                title="Сравнение лет"
+                hint="Один и тот же месяц в разные годы, м³"
+                legend={yearCompare.years.map((y, i) => <LegendDot key={y} color={YEAR_COLORS[i % YEAR_COLORS.length]}>{y}</LegendDot>)}
+                expand={{
+                  file: "sravnenie_let",
+                  render: () => yearChart(480, true),
+                  head: ["Месяц", ...yearCompare.years.map((y) => `${y}, м³`), ...(yearCompare.years.length > 1 ? ["Последний год к предыдущему, %"] : [])],
+                  rows: yearCompare.rows.map((r) => {
+                    const ys = yearCompare.years;
+                    const last = r[ys[ys.length - 1]], prev = r[ys[ys.length - 2]];
+                    return [r.name, ...ys.map((y) => (r[y] ?? null)), ...(ys.length > 1 ? [last !== undefined && prev ? round1((100 * (last - prev)) / prev) : null] : [])];
+                  }),
+                  charts: [{ title: "Сравнение лет, м³", kind: "column", from: 0, to: 11, series: yearCompare.years.map((y, i) => ({ col: i + 1, color: ["A9B4C6", "5F86B8", "14325C", "7AA6D6"][i % 4] })) }],
+                }}
+              >
+                {yearChart(270, false)}
+              </Card>
+            </div>
+          )}
+
+          {/* ---- 2 и 3. рейтинг и структура */}
+          {!noData && (
+            <div style={s.row3}>
+              <Card
+                title="2 · Рейтинг объектов"
+                hint={`Топ-${data.rating.length} по объёму; справа — средний возраст заявки объекта. Клик по строке добавляет объект в фильтр`}
+                legend={<><LegendDot color={C.concrete}>Бетон</LegendDot><LegendDot color={C.mortar}>Раствор</LegendDot></>}
+                expand={{
+                  file: "rejting_obektov",
+                  hint: `Все объекты (${data.ratingAll.length}) по объёму. Клик по строке добавляет объект в фильтр`,
+                  render: () => ratingList(data.ratingAll),
+                  head: ["Объект", "Бетон, м³", "Раствор, м³", "Всего, м³", "Доля, %", "Заявок", "Средний возраст, ч"],
+                  rows: data.ratingAll.map((o) => [o.name, o.concrete, o.mortar, o.total, Math.round(1000 * o.share) / 10, o.requests, o.ageHours ?? null]),
+                  charts: [{ title: `Рейтинг объектов: топ-${Math.min(25, data.ratingAll.length)}, м³`, kind: "bar", stacked: true, from: 0, to: Math.min(25, data.ratingAll.length) - 1, height: 30, series: [{ col: 1, color: "2F6FB0" }, { col: 2, color: "E8892B" }] }],
+                  showTable: false,
+                }}
+              >
+                {ratingList(data.rating)}
+                {data.unlinked && <div style={s.note}>Без привязки к объекту — {fmtNum(data.unlinked.volume)} м³ ({data.unlinked.requests} сводных записей «Общий за месяц», 2024)</div>}
+              </Card>
+
+              <Card
+                title="3 · Структура"
+                hint="Доли объёма. Клик по категории или марке — фильтр"
+                expand={{
+                  file: "struktura",
+                  hint: "Доли объёма: все категории без группы «Прочие» и все марки. Клик по категории или марке — фильтр",
+                  render: () => structureBlock(data.structure.categoriesAll, data.structure.gradesAll, 280),
+                  head: ["Раздел", "Название", "Объём, м³", "Доля, %"],
+                  rows: [
+                    ...data.structure.categoriesAll.map((c) => ["Категория", c.label, c.volume, catTotalAll ? Math.round((1000 * c.volume) / catTotalAll) / 10 : 0]),
+                    ...data.structure.gradesAll.map((g) => [`Марка (${data.structure.gradesMaterial.toLowerCase()})`, g.grade, g.volume, gradesTotalAll ? Math.round((1000 * g.volume) / gradesTotalAll) / 10 : 0]),
+                  ],
+                  charts: [
+                    { title: "Структура по категориям объектов", kind: "doughnut", cat: 1, from: 0, to: data.structure.categoriesAll.length - 1, series: [{ col: 2 }] },
+                    { title: `Марки ${data.structure.gradesMaterial === "Раствор" ? "раствора" : "бетона"}: топ-15, м³`, kind: "column", cat: 1, from: data.structure.categoriesAll.length, to: data.structure.categoriesAll.length + Math.min(15, data.structure.gradesAll.length) - 1, series: [{ col: 2, color: "2F6FB0" }] },
+                  ],
+                  showTable: false,
+                }}
+              >
+                {structureBlock(data.structure.categories, data.structure.grades, 190)}
+              </Card>
+            </div>
+          )}
+
+          {/* ---- 4. план и факт */}
+          {!noData && (
+            <div style={s.row2b}>
+              <Card
+                title="4 · План и факт"
+                hint="Серые столбики — заявленный объём, синие — фактический (левая шкала); зелёная линия — исполнение, % (скользящее за 3 месяца, правая шкала). Учтены только прошедшие даты"
+                legend={<><LegendDot color={C.plan}>План</LegendDot><LegendDot color={C.concrete}>Факт</LegendDot><LegendDot color={C.green}>Исполнение</LegendDot></>}
+                expand={{
+                  file: "plan_i_fakt",
+                  render: () => planFactChart(480, true),
+                  head: ["Месяц", "План, м³", "Факт, м³", "Недовыполнено, м³", "Исполнение за месяц, %", "Исполнение (скользящее за 3 мес.), %"],
+                  rows: planFact.map((r) => [fmtMonthFull(r.month), Math.round(r.plan), Math.round(r.fact), Math.round(r.plan - r.fact), r.plan ? round1((100 * r.fact) / r.plan) : null, r.percent]),
+                  charts: [{ title: "План и факт, м³ (линия — исполнение за 3 мес., %)", kind: "column", from: 0, to: planFact.length - 1, secondaryFormat: '0"%"', series: [{ col: 1, color: "B9C1CD" }, { col: 2, color: "2F6FB0" }, { col: 5, type: "line", secondary: true, color: "1F9D6B" }] }],
+                }}
+              >
+                {planFactChart(250, false)}
+              </Card>
+              <Card title="Ожидают исполнения" hint={`Заявки без факта и без отметки об исполнении; период не применяется. Всего: ${data.open.total}`}>
+                {data.open.rows.length === 0 ? <div style={s.muted}>Нет ожидающих заявок</div> : (
+                  <table style={s.table}>
+                    <thead><tr><th style={s.th}>Объект</th><th style={{ ...s.th, textAlign: "right" }}>Заявок</th><th style={{ ...s.th, textAlign: "right" }}>План, м³</th></tr></thead>
+                    <tbody>{data.open.rows.map((r) => <tr key={r.name}><td style={s.td}>{r.name}</td><td style={{ ...s.td, textAlign: "right" }}>{r.requests}</td><td style={{ ...s.td, textAlign: "right" }}>{fmtNum(r.plan)}</td></tr>)}</tbody>
+                  </table>
+                )}
+              </Card>
+            </div>
+          )}
+
+          {/* ---- 5. возраст заявок */}
+          {!noData && (
+            <div style={s.row2b}>
+              <Card
+                title="5 · Средний возраст заявки по месяцам"
+                hint={`Возраст = отгрузка минус плановая дата: в тот же день 0 ч, на следующий 24 ч, через два дня 48 ч и т.д. Красные столбики — 48 ч и больше. Ось обрезана на ${cap} ч: слишком высокий столбик показан с разрывом и подписан настоящим значением`}
+                legend={<><LegendDot color={C.age}>Меньше 48 ч</LegendDot><LegendDot color={C.red}>48 ч и больше</LegendDot><LegendDot color={C.dark}>Среднее за выбранный период</LegendDot></>}
+                expand={ageRows.length ? {
+                  file: "vozrast_zayavki",
+                  render: () => ageChart(480),
+                  head: ["Месяц (плановой даты)", "Средний возраст, ч", "Исполненных заявок"],
+                  rows: ageRows.map((r) => [fmtMonthFull(r.month), r.hours, r.requests]),
+                  charts: [{ title: "Средний возраст заявки по месяцам, ч", kind: "column", from: 0, to: ageRows.length - 1, format: "0.0", series: [{ col: 1, color: "7B5EA7" }] }],
+                } : undefined}
+              >
+                {ageChart(250)}
+              </Card>
+              <Card
+                title="Распределение по возрасту"
+                hint={`Сколько заявок выполнено за какое время (${fmtNum(data.age.requests)} исполненных; отменённые и ожидающие не входят)`}
+                expand={{
+                  file: "raspredelenie_po_vozrastu",
+                  render: () => distList(true),
+                  head: ["Возраст", "Заявок", "Доля, %", "Накопленная доля, %"],
+                  rows: data.age.distribution.map((b, i) => [AGE_BUCKET_LABELS[b.bucket], b.requests, distTotal ? Math.round((1000 * b.requests) / distTotal) / 10 : 0, distTotal ? Math.round((1000 * data.age.distribution.slice(0, i + 1).reduce((a, x) => a + x.requests, 0)) / distTotal) / 10 : 0]),
+                  charts: [{ title: "Распределение заявок по возрасту", kind: "column", from: 0, to: data.age.distribution.length - 1, secondaryFormat: '0"%"', series: [{ col: 1, color: "7B5EA7" }, { col: 3, type: "line", secondary: true, color: "2B3A55" }] }],
+                  showTable: false,
+                }}
+              >
+                {distList(false)}
+              </Card>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const s = {
+  page: { padding: "24px 32px 40px", fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", color: "#1f2a3d", background: "#f1f3f7", minHeight: "100vh", maxWidth: 1480, margin: "0 auto" },
+  top: { display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 16 },
+  back: { background: "#fff", border: "1px solid #ddd", borderRadius: 6, padding: "6px 12px", cursor: "pointer", marginBottom: 10 },
+  title: { margin: 0, fontSize: 26, color: C.dark },
+  sub: { color: C.muted, fontSize: 13, marginTop: 3 },
+  filters: { background: "#fff", borderRadius: 14, padding: "14px 18px", display: "flex", gap: 20, flexWrap: "wrap", alignItems: "flex-end", boxShadow: "0 1px 4px #0001", marginBottom: 16 },
+  f: { display: "flex", flexDirection: "column", gap: 6 },
+  label: { fontSize: 11, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: ".04em" },
+  seg: { display: "flex", border: "1px solid #cfd5df", borderRadius: 10, overflow: "hidden" },
+  segBtn: { padding: "8px 13px", fontSize: 13, background: "#fff", border: "none", borderRight: "1px solid #cfd5df", cursor: "pointer", fontFamily: "inherit" },
+  segOn: { background: C.dark, color: "#fff", fontWeight: 600 },
+  dates: { display: "flex", gap: 6, alignItems: "center" },
+  date: { border: "1px solid #cfd5df", borderRadius: 10, padding: "7px 8px", fontSize: 13, fontFamily: "inherit" },
+  multi: { border: "1px solid #cfd5df", borderRadius: 10, padding: "4px 8px", display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap", minHeight: 38, background: "#fff", cursor: "text" },
+  multiInput: { border: "none", outline: "none", fontSize: 13, flex: 1, minWidth: 140, fontFamily: "inherit", padding: "4px 0" },
+  chip: { background: "#e6eefa", color: "#1d4f8c", borderRadius: 14, padding: "3px 6px 3px 10px", fontSize: 13, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 },
+  chipX: { background: "none", border: "none", color: "#1d4f8c", cursor: "pointer", fontSize: 15, lineHeight: 1, padding: "0 3px", opacity: 0.7 },
+  reset: { background: "none", border: "none", color: C.muted, cursor: "pointer", fontSize: 13, textDecoration: "underline" },
+  dropdown: { position: "absolute", zIndex: 20, top: "100%", left: 0, right: 0, marginTop: 4, background: "#fff", border: "1px solid #cfd5df", borderRadius: 10, boxShadow: "0 8px 24px #0002", maxHeight: 300, overflowY: "auto" },
+  dropRow: { display: "flex", gap: 8, alignItems: "center", padding: "7px 12px", fontSize: 13, cursor: "pointer" },
+  dropMeta: { color: "#8793a8", fontSize: 12 },
+  dropEmpty: { padding: 12, color: "#8793a8", fontSize: 13 },
+  kpis: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14, marginBottom: 16 },
+  kpi: { background: "#fff", borderRadius: 14, padding: "14px 18px", boxShadow: "0 1px 4px #0001", display: "flex", flexDirection: "column", gap: 2 },
+  card: { background: "#fff", borderRadius: 14, padding: "16px 18px", boxShadow: "0 1px 4px #0001", minWidth: 0 },
+  cardTitle: { margin: "0 0 2px", fontSize: 15 },
+  cardHead: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
+  iconBtn: { border: "none", background: "#f1f3f7", borderRadius: 8, width: 28, height: 28, cursor: "pointer", fontSize: 15, color: C.muted, flex: "none" },
+  textBtn: { border: "1px solid #d5dae3", background: "#fff", borderRadius: 8, padding: "6px 12px", cursor: "pointer", fontSize: 13, color: C.dark },
+  overlay: { position: "fixed", inset: 0, zIndex: 1000, background: "rgba(20,28,45,.55)", padding: 24, display: "flex" },
+  overlayPanel: { background: "#fff", borderRadius: 14, padding: "20px 24px", width: "100%", overflowY: "auto", boxShadow: "0 8px 40px #0004" },
+  hint: { fontSize: 12, color: C.muted, marginBottom: 10 },
+  legend: { display: "flex", gap: 16, fontSize: 12, color: "#44506a", marginBottom: 6, flexWrap: "wrap" },
+  legendItem: { display: "inline-flex", alignItems: "center", gap: 6 },
+  dot: { display: "inline-block", width: 10, height: 10, borderRadius: 3, flex: "none" },
+  tooltip: { background: "#fff", border: "1px solid #cfd5df", borderRadius: 8, padding: "8px 12px", fontSize: 12, boxShadow: "0 4px 12px #0002" },
+  row2: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 16, marginBottom: 16 },
+  row3: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(460px, 1fr))", gap: 16, marginBottom: 16 },
+  row2b: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 16, marginBottom: 16 },
+  rank: { display: "grid", gridTemplateColumns: "22px minmax(90px, 140px) 1fr 82px 48px 66px 56px", gap: 10, alignItems: "center", padding: "6px 8px", borderRadius: 8, fontSize: 13, cursor: "pointer", border: "1.5px solid transparent" },
+  rankSel: { background: "#eaf1fb", border: "1.5px solid #2f6fb0" },
+  rankN: { color: "#8793a8" },
+  rankName: { fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" },
+  rankVol: { textAlign: "right", fontWeight: 600 },
+  rankShare: { textAlign: "right", color: C.muted },
+  rankCnt: { textAlign: "right", color: "#8793a8", fontSize: 12 },
+  rankAge: { textAlign: "right", fontWeight: 700, color: C.age },
+  bar: { display: "flex", height: 12, background: "#f1f3f7", borderRadius: 6, overflow: "hidden" },
+  note: { marginTop: 8, fontSize: 12, color: "#8793a8" },
+  donutRow: { display: "flex", gap: 14, alignItems: "center" },
+  catRow: { display: "flex", gap: 8, alignItems: "center", fontSize: 13, padding: "4px 6px", borderRadius: 8, border: "1.5px solid transparent" },
+  donutCenter: { position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", pointerEvents: "none", fontSize: 12, color: C.muted },
+  catVol: { color: "#44506a", whiteSpace: "nowrap" },
+  catPct: { width: 38, textAlign: "right" },
+  subTitle: { margin: "14px 0 4px", fontSize: 12, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: ".04em" },
+  gradeRow: { display: "grid", gridTemplateColumns: "70px 1fr 90px", gap: 10, alignItems: "center", fontSize: 13, padding: "4px 6px", borderRadius: 8, cursor: "pointer", border: "1.5px solid transparent" },
+  distRow: { display: "grid", gridTemplateColumns: "130px 1fr 52px 50px", gap: 10, alignItems: "center", fontSize: 13, padding: "8px 0" },
+  table: { width: "100%", borderCollapse: "collapse", fontSize: 13 },
+  th: { padding: "7px 4px", fontSize: 11, color: C.muted, textTransform: "uppercase", textAlign: "left", borderBottom: "1px solid #eef0f4" },
+  td: { padding: "7px 4px", borderBottom: "1px solid #eef0f4" },
+  muted: { fontSize: 13, color: "#8793a8" },
+  empty: { background: "#fff", borderRadius: 14, padding: 24, textAlign: "center", color: C.muted, marginBottom: 16 },
+  error: { color: "#b42318", background: "#fef3f2", borderRadius: 10, padding: "10px 14px", marginBottom: 16 },
+};
+
+export default ConcreteAnalyticsPage;

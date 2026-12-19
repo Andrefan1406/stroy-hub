@@ -103,6 +103,13 @@ function findColumn(row, prefix) {
   return key === undefined ? undefined : row[key];
 }
 
+// Целевой признак «задержка»: 1 — отгрузка позже плановой даты, 0 — в плановую дату или раньше.
+// Только для исполненных заявок с обеими датами; иначе null (отменённые и открытые в выборку не входят).
+function computeDelay(r) {
+  if (String(r.execution_note || '').trim() !== 'Исполнено' || !r.shipment_date || !r.planned_delivery_date) return null;
+  return r.shipment_date > r.planned_delivery_date ? 1 : 0;
+}
+
 function normalizeRow(row) {
   const base = {
     shipment_date: normalizeDate(row['Дата отгрузки']),
@@ -138,7 +145,7 @@ function normalizeRow(row) {
     responsible_phone: row['Телефон'] || null,
     note: row['Примечание'] || null,
   };
-  return { ...base, request_key: buildRequestKey(base) };
+  return { ...base, delay: computeDelay(base), request_key: buildRequestKey(base) };
 }
 
 function syncConcreteData(rows) {
@@ -148,12 +155,12 @@ function syncConcreteData(rows) {
       shipment_date, shipment_date_raw, category, material, object_name,
       block_position, grade_class, volume_planned_m3, volume_actual_m3, execution_note,
       planned_delivery_date, submitted_at, geo_approved, energy_approved, responsible_name, responsible_phone,
-      note, request_key
+      note, request_key, delay
     ) VALUES (
       @shipment_date, @shipment_date_raw, @category, @material, @object_name,
       @block_position, @grade_class, @volume_planned_m3, @volume_actual_m3, @execution_note,
       @planned_delivery_date, @submitted_at, @geo_approved, @energy_approved, @responsible_name, @responsible_phone,
-      @note, @request_key
+      @note, @request_key, @delay
     )
   `);
   const upsertMeta = db.prepare(`
@@ -189,4 +196,4 @@ function startConcreteSync() {
   }, { timezone: SYNC_TZ });
 }
 
-module.exports = { startConcreteSync, runSyncOnce, CSV_URL };
+module.exports = { startConcreteSync, runSyncOnce, computeDelay, CSV_URL };

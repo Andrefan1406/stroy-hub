@@ -607,6 +607,15 @@ function migrateSchema(db) {
   if (!columns.includes('note')) {
     db.exec('ALTER TABLE concrete_orders ADD COLUMN note TEXT');
   }
+  // Целевой признак «задержка»: 1 — отгрузка позже плановой даты, 0 — в плановую дату или раньше,
+  // NULL — признак не определён (нет одной из дат, заявка не исполнена или отменена).
+  // Заполняется синком (syncConcrete.js); UPDATE ниже — для уже существующей базы до первого синка.
+  if (!columns.includes('delay')) {
+    db.exec('ALTER TABLE concrete_orders ADD COLUMN delay INTEGER');
+    db.exec(`UPDATE concrete_orders SET delay = CASE WHEN TRIM(COALESCE(execution_note, '')) = 'Исполнено'
+      AND shipment_date IS NOT NULL AND planned_delivery_date IS NOT NULL
+      THEN (shipment_date > planned_delivery_date) END`);
+  }
 
   // gpr_report_check_rules раньше блокировала по email без источника
   // (UNIQUE(email) — одно правило сразу на все листы ГПР). После появления

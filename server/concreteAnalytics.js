@@ -1,0 +1,278 @@
+// Дашборд «Аналитика по бетону и раствору» (админ): всё считает сервер поверх concrete_orders,
+// клиент получает готовые агрегаты под выбранные фильтры. Только админ (Firebase-токен).
+// Старый дашборд (concreteDashboard.js, /concrete-dashboard) не затрагивается.
+//
+// Правила учёта (согласованы с заказчиком):
+//  - отменённые заявки (отметка «Отменено») не учитываются нигде: ни в объёмах, ни в числе
+//    заявок, ни в рейтинге;
+//  - сводные записи «Общий за месяц» (янв–май 2024, не относятся к объекту) остаются в
+//    итогах и динамике, но не попадают в рейтинг объектов и в список объектов для выбора;
+//  - период и месяцы считаются по дате отгрузки, а если её нет — по плановой;
+//  - возраст заявки = (дата отгрузки − плановая дата) в сутках × 24 ч; отгрузка раньше плана
+//    — 0 ч (заявка выполнена день в день). В расчёт идут только заявки с отметкой
+//    «Исполнено» и датой отгрузки; отменённые и ожидающие не входят.
+const express = require('express');
+const { getReadDb } = require('./db');
+const { requireAdmin } = require('./adminAuth');
+
+const TIMEZONE = 'Asia/Almaty';
+const UNLINKED_OBJECT = 'Общий за месяц';
+const RATING_LIMIT = 12;
+const CATEGORY_LIMIT = 6;
+const GRADE_LIMIT = 7;
+const FULL_LIMIT = 300; // «полные» списки для развёрнутого вида графиков
+const OPEN_LIMIT = 5;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+// LOWER() в SQLite не знает кириллицу, поэтому варианты регистра перечислены явно.
+const NOT_CANCELLED = "TRIM(COALESCE(execution_note, '')) NOT IN ('Отменено', 'отменено', 'ОТМЕНЕНО')";
+const DATE_EXPR = 'COALESCE(shipment_date, planned_delivery_date)';
+const AGED = "TRIM(COALESCE(execution_note, '')) = 'Исполнено' AND shipment_date IS NOT NULL AND planned_delivery_date IS NOT NULL";
+const AGE_HOURS = 'MAX(CAST(julianday(shipment_date) - julianday(planned_delivery_date) AS INTEGER), 0) * 24';
+const OPEN = "COALESCE(execution_note, '') = '' AND COALESCE(volume_actual_m3, 0) = 0";
+
+const MATERIALS = { concrete: 'Бетон', mortar: 'Раствор' };
+
+const todayInAlmaty = () => new Intl.DateTimeFormat('sv-SE', { timeZone: TIMEZONE }).format(new Date());
+const round1 = (v) => Math.round((v || 0) * 10) / 10;
+const arr = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x).slice(0, 300) : []);
+const normCategory = (c) => String(c || '').trim().toLowerCase();
+
+function normalizeFilters(input = {}) {
+  return {
+    objects: arr(input.objects),
+    categories: arr(input.categories).map(normCategory),
+    grades: arr(input.grades),
+    material: MATERIALS[input.material] ? input.material : 'both',
+    metric: input.metric === 'plan' ? 'plan' : 'fact',
+    from: DATE_RE.test(input.from || '') ? input.from : null,
+    to: DATE_RE.test(input.to || '') ? input.to : null,
+  };
+}
+
+// WHERE-часть под фильтры. skipPeriod — для «ожидающих исполнения»: период к ним не применяется.
+function buildWhere(db, f, { skipPeriod = false, extra = [] } = {}) {
+  const clauses = [NOT_CANCELLED, ...extra];
+  const params = [];
+  const inList = (column, values) => {
+    clauses.push(`${column} IN (${values.map(() => '?').join(',')})`);
+    params.push(...values);
+  };
+  if (f.objects.length) inList('object_name', f.objects);
+  if (f.categories.length) {
+    // нормализованное название → все варианты написания в базе («Реализация» / «реализация»)
+    const raw = db.prepare("SELECT DISTINCT category AS c FROM concrete_orders WHERE category IS NOT NULL AND category <> ''").all()
+      .map((r) => r.c).filter((c) => f.categories.includes(normCategory(c)));
+    if (raw.length) inList('category', raw); else clauses.push('0');
+  }
+  if (f.grades.length) inList('grade_class', f.grades);
+  if (f.material !== 'both') { clauses.push('material = ?'); params.push(MATERIALS[f.material]); }
+  if (!skipPeriod) {
+    clauses.push(`${DATE_EXPR} IS NOT NULL`);
+    if (f.from) { clauses.push(`${DATE_EXPR} >= ?`); params.push(f.from); }
+    if (f.to) { clauses.push(`${DATE_EXPR} <= ?`); params.push(f.to); }
+  }
+  return { sql: clauses.join(' AND '), params };
+}
+
+// Значения для выбора в фильтрах.
+function getOptions(db) {
+  const objects = db.prepare(`
+    SELECT object_name AS name, COUNT(*) AS requests, ROUND(SUM(COALESCE(volume_actual_m3, 0))) AS volume
+    FROM concrete_orders
+    WHERE ${NOT_CANCELLED} AND object_name IS NOT NULL AND object_name <> '' AND object_name <> ?
+    GROUP BY object_name ORDER BY object_name
+  `).all(UNLINKED_OBJECT);
+
+  const catMap = new Map();
+  for (const r of db.prepare(`SELECT category AS c, SUM(COALESCE(volume_actual_m3, 0)) AS v FROM concrete_orders WHERE ${NOT_CANCELLED} AND category IS NOT NULL AND category <> '' GROUP BY category`).all()) {
+    const key = normCategory(r.c);
+    const prev = catMap.get(key) || { key, label: r.c.trim(), volume: 0 };
+    prev.volume += r.v;
+    if (r.v > 0 && /^[А-ЯЁA-Z]/.test(r.c.trim())) prev.label = r.c.trim();
+    catMap.set(key, prev);
+  }
+  const categories = [...catMap.values()].sort((a, b) => b.volume - a.volume).map(({ key, label }) => ({ key, label }));
+
+  const grades = db.prepare(`SELECT grade_class AS g, material AS m, COUNT(*) AS n FROM concrete_orders WHERE ${NOT_CANCELLED} AND grade_class IS NOT NULL AND grade_class <> '' GROUP BY grade_class, material ORDER BY n DESC`).all()
+    .map((r) => ({ grade: r.g, material: r.m, requests: r.n }));
+  const range = db.prepare(`SELECT MIN(${DATE_EXPR}) AS minDate, MAX(${DATE_EXPR}) AS maxDate FROM concrete_orders WHERE ${NOT_CANCELLED}`).get();
+  return { objects, categories, grades, dataStart: range.minDate, dataEnd: range.maxDate };
+}
+
+// Объекты для выпадающего списка: только те, у кого при текущих фильтрах (кроме самого выбора объектов)
+// ненулевой объём по выбранной метрике.
+function getObjectOptions(db, rawFilters) {
+  const f = { ...normalizeFilters(rawFilters), objects: [] };
+  const col = f.metric === 'plan' ? 'volume_planned_m3' : 'volume_actual_m3';
+  const where = buildWhere(db, f, { extra: ["object_name IS NOT NULL AND object_name <> ''"] });
+  return db.prepare(`
+    SELECT object_name AS name, COUNT(*) AS requests, ROUND(SUM(COALESCE(${col}, 0))) AS volume
+    FROM concrete_orders WHERE ${where.sql} GROUP BY object_name HAVING SUM(COALESCE(${col}, 0)) > 0 ORDER BY object_name
+  `).all(...where.params).filter((o) => o.name !== UNLINKED_OBJECT);
+}
+
+function getDashboard(db, rawFilters, today = todayInAlmaty()) {
+  const f = normalizeFilters(rawFilters);
+  const col = f.metric === 'plan' ? 'volume_planned_m3' : 'volume_actual_m3';
+  const main = buildWhere(db, f);
+  const all = (sql, params) => db.prepare(sql).all(...params);
+
+  // --- объёмы по месяцам и материалам (динамика, сравнение лет, итоги, рекордный месяц)
+  const monthly = all(`
+    SELECT substr(${DATE_EXPR}, 1, 7) AS month, material, ROUND(SUM(COALESCE(${col}, 0)), 1) AS volume, COUNT(*) AS requests
+    FROM concrete_orders WHERE ${main.sql} GROUP BY month, material ORDER BY month
+  `, main.params);
+
+  const totals = { concrete: { volume: 0, requests: 0 }, mortar: { volume: 0, requests: 0 } };
+  const monthSum = new Map();
+  for (const r of monthly) {
+    const key = r.material === MATERIALS.mortar ? 'mortar' : 'concrete';
+    if (r.material === MATERIALS.concrete || r.material === MATERIALS.mortar) {
+      totals[key].volume += r.volume;
+      totals[key].requests += r.requests;
+    }
+    monthSum.set(r.month, (monthSum.get(r.month) || 0) + r.volume);
+  }
+  totals.concrete.volume = round1(totals.concrete.volume);
+  totals.mortar.volume = round1(totals.mortar.volume);
+  let bestMonth = null;
+  for (const [month, volume] of monthSum) if (!bestMonth || volume > bestMonth.volume) bestMonth = { month, volume: round1(volume) };
+
+  // --- план и факт по месяцам (только прошедшие даты: будущий план «недовыполнением» не считается)
+  const pf = buildWhere(db, f, { extra: [`${DATE_EXPR} <= '${today}'`] });
+  const planFact = all(`
+    SELECT substr(${DATE_EXPR}, 1, 7) AS month, ROUND(SUM(COALESCE(volume_planned_m3, 0)), 1) AS plan, ROUND(SUM(COALESCE(volume_actual_m3, 0)), 1) AS fact
+    FROM concrete_orders WHERE ${pf.sql} GROUP BY month ORDER BY month
+  `, pf.params);
+  const planSum = planFact.reduce((s, r) => s + r.plan, 0);
+  const factSum = planFact.reduce((s, r) => s + r.fact, 0);
+
+  // --- рейтинг объектов
+  const objRows = all(`
+    SELECT object_name AS name, material, ROUND(SUM(COALESCE(${col}, 0)), 1) AS volume, COUNT(*) AS requests
+    FROM concrete_orders WHERE ${main.sql} AND object_name IS NOT NULL AND object_name <> ? GROUP BY object_name, material
+  `, [...main.params, UNLINKED_OBJECT]);
+  const byObject = new Map();
+  for (const r of objRows) {
+    const o = byObject.get(r.name) || { name: r.name, concrete: 0, mortar: 0, requests: 0 };
+    if (r.material === MATERIALS.mortar) o.mortar += r.volume; else o.concrete += r.volume;
+    o.requests += r.requests;
+    byObject.set(r.name, o);
+  }
+  const ageByObject = new Map(all(`
+    SELECT object_name AS name, ROUND(AVG(${AGE_HOURS}), 1) AS age FROM concrete_orders WHERE ${main.sql} AND ${AGED} GROUP BY object_name
+  `, main.params).map((r) => [r.name, r.age]));
+  const grandTotal = totals.concrete.volume + totals.mortar.volume;
+  const ratingAll = [...byObject.values()]
+    .map((o) => ({ ...o, concrete: round1(o.concrete), mortar: round1(o.mortar), total: round1(o.concrete + o.mortar), ageHours: ageByObject.get(o.name) ?? null }))
+    .sort((a, b) => b.total - a.total).slice(0, FULL_LIMIT)
+    .map((o) => ({ ...o, share: grandTotal ? o.total / grandTotal : 0 }));
+  const rating = ratingAll.slice(0, RATING_LIMIT);
+  const unlinked = f.objects.length ? null : all(`
+    SELECT ROUND(SUM(COALESCE(${col}, 0)), 1) AS volume, COUNT(*) AS requests FROM concrete_orders WHERE ${main.sql} AND object_name = ?
+  `, [...main.params, UNLINKED_OBJECT]).map((r) => (r.requests ? r : null))[0];
+
+  // --- структура: категории объектов и марки
+  const catMap = new Map();
+  for (const r of all(`SELECT category AS c, SUM(COALESCE(${col}, 0)) AS v FROM concrete_orders WHERE ${main.sql} AND category IS NOT NULL AND category <> '' GROUP BY category`, main.params)) {
+    const key = normCategory(r.c);
+    const prev = catMap.get(key) || { key, label: r.c.trim(), volume: 0 };
+    prev.volume += r.v;
+    if (/^[А-ЯЁA-Z]/.test(r.c.trim())) prev.label = r.c.trim();
+    catMap.set(key, prev);
+  }
+  const catSorted = [...catMap.values()].sort((a, b) => b.volume - a.volume);
+  const categories = catSorted.slice(0, CATEGORY_LIMIT).map((c) => ({ ...c, volume: round1(c.volume) }));
+  const rest = catSorted.slice(CATEGORY_LIMIT).reduce((s, c) => s + c.volume, 0);
+  if (rest > 0) categories.push({ key: '', label: 'Прочие', volume: round1(rest) });
+
+  const gradesMaterial = f.material === 'mortar' ? MATERIALS.mortar : MATERIALS.concrete;
+  const grades = all(`
+    SELECT grade_class AS grade, ROUND(SUM(COALESCE(${col}, 0)), 1) AS volume FROM concrete_orders
+    WHERE ${main.sql} AND material = ? AND grade_class IS NOT NULL AND grade_class <> '' GROUP BY grade_class ORDER BY volume DESC LIMIT ${FULL_LIMIT}
+  `, [...main.params, gradesMaterial]);
+
+  // --- возраст заявки
+  const ageTotal = all(`
+    SELECT ROUND(AVG(${AGE_HOURS}), 1) AS avg, COUNT(*) AS n, SUM(CASE WHEN ${AGE_HOURS} = 0 THEN 1 ELSE 0 END) AS sameDay
+    FROM concrete_orders WHERE ${main.sql} AND ${AGED}
+  `, main.params)[0];
+  const ageMonthly = all(`
+    SELECT substr(planned_delivery_date, 1, 7) AS month, ROUND(AVG(${AGE_HOURS}), 1) AS hours, COUNT(*) AS requests
+    FROM concrete_orders WHERE ${main.sql} AND ${AGED} GROUP BY month ORDER BY month
+  `, main.params);
+  const bucketOf = { 0: 0, 24: 24, 48: 48, 72: 72 };
+  const dist = new Map([[0, 0], [24, 0], [48, 0], [72, 0], [96, 0], [999, 0]]);
+  for (const r of all(`SELECT ${AGE_HOURS} AS h, COUNT(*) AS n FROM concrete_orders WHERE ${main.sql} AND ${AGED} GROUP BY h`, main.params)) {
+    const b = bucketOf[r.h] !== undefined ? bucketOf[r.h] : (r.h <= 168 ? 96 : 999);
+    dist.set(b, dist.get(b) + r.n);
+  }
+
+  // --- ожидающие исполнения (без периода: это «сейчас»)
+  const op = buildWhere(db, f, { skipPeriod: true, extra: [OPEN] });
+  const openTotal = all(`SELECT COUNT(*) AS n FROM concrete_orders WHERE ${op.sql}`, op.params)[0].n;
+  const openRows = all(`
+    SELECT object_name AS name, COUNT(*) AS requests, ROUND(SUM(COALESCE(volume_planned_m3, 0)), 1) AS plan
+    FROM concrete_orders WHERE ${op.sql} GROUP BY object_name ORDER BY requests DESC, name LIMIT ${OPEN_LIMIT}
+  `, op.params);
+
+  return {
+    filters: f,
+    totals,
+    bestMonth,
+    ratio: { plan: round1(planSum), fact: round1(factSum), percent: planSum ? Math.round((1000 * factSum) / planSum) / 10 : null },
+    monthly,
+    planFact,
+    rating,
+    ratingAll,
+    unlinked,
+    structure: {
+      categories,
+      categoriesAll: catSorted.slice(0, FULL_LIMIT).map((c) => ({ ...c, volume: round1(c.volume) })),
+      grades: grades.slice(0, GRADE_LIMIT),
+      gradesAll: grades,
+      gradesMaterial,
+    },
+    age: {
+      avgHours: ageTotal.avg,
+      requests: ageTotal.n,
+      sameDayShare: ageTotal.n ? Math.round((1000 * ageTotal.sameDay) / ageTotal.n) / 10 : null,
+      monthly: ageMonthly,
+      distribution: [...dist.entries()].map(([bucket, requests]) => ({ bucket, requests })),
+    },
+    open: { total: openTotal, rows: openRows },
+  };
+}
+
+const router = express.Router();
+router.use(requireAdmin);
+
+router.get('/options', (req, res) => {
+  try {
+    res.json(getOptions(getReadDb()));
+  } catch (err) {
+    console.error('[concrete-analytics] options:', err.message);
+    res.status(500).json({ error: 'Не удалось загрузить фильтры' });
+  }
+});
+
+router.post('/objects', (req, res) => {
+  try {
+    res.json(getObjectOptions(getReadDb(), req.body || {}));
+  } catch (err) {
+    console.error('[concrete-analytics] objects:', err.message);
+    res.status(500).json({ error: 'Не удалось загрузить список объектов' });
+  }
+});
+
+router.post('/dashboard', (req, res) => {
+  try {
+    res.json(getDashboard(getReadDb(), req.body || {}));
+  } catch (err) {
+    console.error('[concrete-analytics] dashboard:', err.message);
+    res.status(500).json({ error: 'Не удалось посчитать аналитику' });
+  }
+});
+
+module.exports = { router, getDashboard, getOptions, getObjectOptions, normalizeFilters, UNLINKED_OBJECT };
