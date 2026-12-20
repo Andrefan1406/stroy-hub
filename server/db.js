@@ -620,6 +620,8 @@ function migrateSchema(db) {
     db.exec('ALTER TABLE concrete_orders ADD COLUMN submitted_weekday INTEGER');
     db.exec("UPDATE concrete_orders SET submitted_weekday = (CAST(strftime('%w', SUBSTR(submitted_at, 1, 10)) AS INTEGER) + 6) % 7 + 1 WHERE strftime('%w', SUBSTR(submitted_at, 1, 10)) IS NOT NULL");
   }
+  // Номер строки в Google Таблице (шапка — 1-я строка); нужен проверке данных, чтобы подсказать, что править. Заполняется синком.
+  if (!columns.includes('sheet_row')) db.exec('ALTER TABLE concrete_orders ADD COLUMN sheet_row INTEGER');
   if (!columns.includes('delay')) {
     db.exec('ALTER TABLE concrete_orders ADD COLUMN delay INTEGER');
     db.exec(`UPDATE concrete_orders SET delay = CASE WHEN TRIM(COALESCE(execution_note, '')) = 'Исполнено'

@@ -7,6 +7,7 @@
 const cron = require('node-cron');
 const Papa = require('papaparse');
 const { getWriteDb } = require('./db');
+const { checkConcreteData } = require('./concreteDataCheck');
 
 // Все заявки собраны в один лист (gid=0) той же книги — раньше синк читал
 // gid=949231644, теперь читаем сводный лист.
@@ -169,12 +170,12 @@ function syncConcreteData(rows) {
       shipment_date, shipment_date_raw, category, material, object_name,
       block_position, grade_class, volume_planned_m3, volume_actual_m3, execution_note,
       planned_delivery_date, submitted_at, geo_approved, energy_approved, responsible_name, responsible_phone,
-      note, request_key, delay, submitted_hour, submitted_weekday
+      note, request_key, delay, submitted_hour, submitted_weekday, sheet_row
     ) VALUES (
       @shipment_date, @shipment_date_raw, @category, @material, @object_name,
       @block_position, @grade_class, @volume_planned_m3, @volume_actual_m3, @execution_note,
       @planned_delivery_date, @submitted_at, @geo_approved, @energy_approved, @responsible_name, @responsible_phone,
-      @note, @request_key, @delay, @submitted_hour, @submitted_weekday
+      @note, @request_key, @delay, @submitted_hour, @submitted_weekday, @sheet_row
     )
   `);
   const upsertMeta = db.prepare(`
@@ -195,12 +196,28 @@ function syncConcreteData(rows) {
 
 async function runSyncOnce() {
   const rawRows = await fetchAndParseCsv();
+  // номер строки в Таблице: шапка — 1-я строка, данные с 2-й (пустые строки считаются, но не загружаются)
   const normalizedRows = rawRows
-    .filter((row) => Object.values(row).some((v) => v && String(v).trim()))
-    .map(normalizeRow);
+    .map((row, i) => ({ row, sheetRow: i + 2 }))
+    .filter(({ row }) => Object.values(row).some((v) => v && String(v).trim()))
+    .map(({ row, sheetRow }) => ({ ...normalizeRow(row), sheet_row: sheetRow }));
   const count = syncConcreteData(normalizedRows);
   console.log(`[concrete-sync] загружено ${count} строк`);
+  try {
+    logDataCheck(checkConcreteData(getWriteDb()));
+  } catch (err) {
+    console.error('[concrete-sync] проверка данных не выполнена:', err.message);
+  }
   return count;
+}
+
+function logDataCheck(report) {
+  if (!report.issues.length) { console.log('[concrete-sync] проверка данных: подозрительных записей нет'); return; }
+  console.warn(`[concrete-sync] проверка данных: подозрительных записей ${report.total}`);
+  for (const issue of report.issues) {
+    const rows = issue.rows.slice(0, 10).map((r) => r.sheetRow).join(', ');
+    console.warn(`  · ${issue.title}: ${issue.count}${rows ? `; строки Таблицы: ${rows}${issue.count > 10 ? '…' : ''}` : ''}`);
+  }
 }
 
 function startConcreteSync() {

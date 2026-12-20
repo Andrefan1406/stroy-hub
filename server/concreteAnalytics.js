@@ -14,6 +14,7 @@
 const express = require('express');
 const { getReadDb } = require('./db');
 const { requireAdmin } = require('./adminAuth');
+const { checkConcreteData } = require('./concreteDataCheck');
 
 const TIMEZONE = 'Asia/Almaty';
 const UNLINKED_OBJECT = 'Общий за месяц';
@@ -298,6 +299,16 @@ router.get('/options', (req, res) => {
   } catch (err) {
     console.error('[concrete-analytics] options:', err.message);
     res.status(500).json({ error: 'Не удалось загрузить фильтры' });
+  }
+});
+
+// Подозрительные записи в данных (опечатки в датах и объёмах) с номерами строк Google Таблицы
+router.get('/data-check', (req, res) => {
+  try {
+    res.json(checkConcreteData(getReadDb()));
+  } catch (err) {
+    console.error('[concrete-analytics] data-check:', err.message);
+    res.status(500).json({ error: 'Не удалось проверить данные' });
   }
 });
 
