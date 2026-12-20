@@ -113,6 +113,33 @@ function getObjectOptions(db, rawFilters) {
   `).all(...where.params).filter((o) => o.name !== UNLINKED_OBJECT);
 }
 
+// Дни подряд от первого до последнего дня с данными (дни без отгрузки — нули), порог перегруза и сводка.
+const LOAD_MIN_DAYS = 10;      // меньше дней с отгрузкой — порог не считаем (слишком мало данных)
+const LOAD_MAX_SPAN = 800;     // защита: не растягиваем ряд длиннее этого
+function buildLoad(rows) {
+  if (!rows.length) return { days: [], threshold: null, average: 0, record: null, overDays: 0, activeDays: 0 };
+  const byDate = new Map(rows.map((r) => [r.date, r]));
+  const days = [];
+  const end = new Date(`${rows[rows.length - 1].date}T00:00:00Z`);
+  const start = new Date(Math.max(new Date(`${rows[0].date}T00:00:00Z`).getTime(), end.getTime() - (LOAD_MAX_SPAN - 1) * 86400000));
+  for (let t = start.getTime(); t <= end.getTime(); t += 86400000) {
+    const date = new Date(t).toISOString().slice(0, 10);
+    const r = byDate.get(date);
+    days.push({ date, volume: r ? r.volume : 0, requests: r ? r.requests : 0 });
+  }
+  const active = days.filter((d) => d.volume > 0).map((d) => d.volume).sort((a, b) => a - b);
+  const threshold = active.length >= LOAD_MIN_DAYS ? active[Math.min(active.length - 1, Math.floor(active.length * 0.9))] : null;
+  const top = days.reduce((best, d) => (d.volume > best.volume ? d : best), days[0]);
+  return {
+    days,
+    threshold,
+    average: active.length ? Math.round(active.reduce((a, b) => a + b, 0) / active.length) : 0,
+    record: top.volume > 0 ? { date: top.date, volume: top.volume } : null,
+    overDays: threshold === null ? 0 : days.filter((d) => d.volume > threshold).length,
+    activeDays: active.length,
+  };
+}
+
 function getDashboard(db, rawFilters, today = todayInAlmaty()) {
   const f = normalizeFilters(rawFilters);
   const col = f.metric === 'plan' ? 'volume_planned_m3' : 'volume_actual_m3';
@@ -249,6 +276,14 @@ function getDashboard(db, rawFilters, today = todayInAlmaty()) {
     dist.set(b, dist.get(b) + r.n);
   }
 
+  // --- загрузка по дням: объём за каждый день до сегодняшнего; порог перегруза — 90-й перцентиль дней с отгрузкой
+  const ld = buildWhere(db, f, { extra: [`${DATE_EXPR} <= '${today}'`, `${DATE_EXPR} IS NOT NULL`, `LENGTH(${DATE_EXPR}) >= 10`, 'object_name IS NOT NULL', `object_name <> '${UNLINKED_OBJECT}'`, "object_name NOT LIKE 'Разница%'"] });
+  const loadRows = all(`
+    SELECT substr(${DATE_EXPR}, 1, 10) AS date, ROUND(SUM(COALESCE(${col}, 0)), 1) AS volume, COUNT(*) AS requests
+    FROM concrete_orders WHERE ${ld.sql} GROUP BY date ORDER BY date
+  `, ld.params);
+  const load = buildLoad(loadRows);
+
   // --- ожидающие исполнения (без периода: это «сейчас»)
   const op = buildWhere(db, f, { skipPeriod: true, extra: [OPEN] });
   const openTotal = all(`SELECT COUNT(*) AS n FROM concrete_orders WHERE ${op.sql}`, op.params)[0].n;
@@ -256,6 +291,14 @@ function getDashboard(db, rawFilters, today = todayInAlmaty()) {
     SELECT object_name AS name, COUNT(*) AS requests, ROUND(SUM(COALESCE(volume_planned_m3, 0)), 1) AS plan
     FROM concrete_orders WHERE ${op.sql} GROUP BY object_name ORDER BY requests DESC, name LIMIT ${OPEN_LIMIT}
   `, op.params);
+
+  // отдельные ожидающие заявки: самые давние плановые даты первыми; overdueDays > 0 — плановая дата уже прошла
+  const openItems = all(`
+    SELECT sheet_row AS sheetRow, object_name AS name, material, grade_class AS grade, block_position AS position,
+           volume_planned_m3 AS plan, planned_delivery_date AS planned, substr(submitted_at, 1, 10) AS submitted, responsible_name AS responsible,
+           CASE WHEN planned_delivery_date IS NOT NULL AND planned_delivery_date < ? THEN CAST(julianday(?) - julianday(planned_delivery_date) AS INTEGER) ELSE 0 END AS overdueDays
+    FROM concrete_orders WHERE ${op.sql} ORDER BY planned_delivery_date IS NULL, planned_delivery_date, sheet_row LIMIT ${FULL_LIMIT}
+  `, [today, today, ...op.params]);
 
   return {
     filters: f,
@@ -278,6 +321,7 @@ function getDashboard(db, rawFilters, today = todayInAlmaty()) {
     submitHours,
     submitWeekdays,
     shipWeekdays,
+    load,
     weekdayCompare,
     age: {
       avgHours: ageTotal.avg,
@@ -286,7 +330,7 @@ function getDashboard(db, rawFilters, today = todayInAlmaty()) {
       monthly: ageMonthly,
       distribution: [...dist.entries()].map(([bucket, requests]) => ({ bucket, requests })),
     },
-    open: { total: openTotal, rows: openRows },
+    open: { total: openTotal, rows: openRows, items: openItems },
   };
 }
 

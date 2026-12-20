@@ -177,3 +177,38 @@ test('дни недели: подача, плановая дата и отгру
   assert.deepEqual(d.weekdayCompare[1], { day: 2, submitted: 0, planned: 0, shipped: 1 });
   assert.deepEqual(d.weekdayCompare[4], { day: 5, submitted: 1, planned: 0, shipped: 0 });
 });
+
+test('ожидающие заявки: список по одной, давние плановые даты первыми, просрочка в днях', () => {
+  const insO = db.prepare(`INSERT INTO concrete_orders (sheet_row, object_name, material, grade_class, volume_planned_m3, planned_delivery_date, submitted_at, responsible_name, execution_note)
+    VALUES (?, 'Ожидание', ?, 'В 25', ?, ?, '2026-12-10 09:00:00', 'Иванов И.', ?)`);
+  insO.run(901, 'Бетон', 7, '2026-12-18', null);       // просрочена на 3 дня
+  insO.run(902, 'Бетон', 4, '2026-12-25', null);       // в срок
+  insO.run(903, 'Раствор', 2, '2026-12-21', '');       // в срок (завтра)
+  insO.run(904, 'Бетон', 9, '2026-12-01', 'Исполнено'); // исполнена — не входит
+  insO.run(905, 'Бетон', 9, '2026-12-02', 'Отменено');  // отменена — не входит
+  const d = getDashboard(db, { objects: ['Ожидание'] }, '2026-12-21');
+  assert.equal(d.open.total, 3);
+  assert.deepEqual(d.open.items.map((r) => r.sheetRow), [901, 903, 902]);
+  assert.deepEqual(d.open.items.map((r) => r.overdueDays), [3, 0, 0]);
+  assert.equal(d.open.items[0].responsible, 'Иванов И.');
+  assert.equal(d.open.items[0].submitted, '2026-12-10');
+});
+
+test('загрузка по дням: дни подряд с нулями, порог — 90-й перцентиль дней с отгрузкой, будущее и сводные не входят', () => {
+  const insL = db.prepare(`INSERT INTO concrete_orders (object_name, material, volume_planned_m3, volume_actual_m3, planned_delivery_date, shipment_date, execution_note)
+    VALUES (?, 'Бетон', ?, ?, ?, ?, 'Исполнено')`);
+  // 10 дней с объёмом 10…100 м³, через день пропуск (11-е число — без отгрузки)
+  for (let i = 1; i <= 10; i += 1) { const d = `2027-03-${String(i).padStart(2, '0')}`; insL.run('Нагрузка', i * 10, i * 10, d, d); }
+  insL.run('Нагрузка', 500, 500, '2027-03-12', '2027-03-12');
+  insL.run(UNLINKED_OBJECT, 9000, 9000, '2027-03-05', '2027-03-05');   // сводная запись — не считается
+  insL.run('Нагрузка', 700, 700, '2027-04-30', '2027-04-30');          // будущее относительно «сегодня» — не считается
+  const d = getDashboard(db, { objects: ['Нагрузка'] }, '2027-03-31');
+  assert.equal(d.load.days.length, 12);                                // 01.03 … 12.03
+  assert.deepEqual(d.load.days[10], { date: '2027-03-11', volume: 0, requests: 0 });
+  assert.equal(d.load.activeDays, 11);
+  assert.equal(d.load.threshold, 100);                                 // 11 значений, индекс floor(11*0.9)=9 → 100
+  assert.equal(d.load.overDays, 1);                                    // только 500 выше порога
+  assert.deepEqual(d.load.record, { date: '2027-03-12', volume: 500 });
+  const few = getDashboard(db, { objects: ['Рекорд'] }, '2026-12-18');
+  assert.equal(few.load.threshold, null);                              // меньше 10 дней — порога нет
+});

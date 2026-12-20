@@ -123,8 +123,8 @@ const Card = ({ title, hint, legend, children, style, expand }) => {
             {expand.showTable !== false && (
               <div style={{ overflowX: "auto", marginTop: 18 }}>
                 <table style={s.table}>
-                  <thead><tr>{expand.head.map((h, i) => <th key={h} style={{ ...s.th, textAlign: i ? "right" : "left" }}>{h}</th>)}</tr></thead>
-                  <tbody>{expand.rows.map((r, ri) => <tr key={ri}>{r.map((c, i) => <td key={i} style={{ ...s.td, textAlign: i ? "right" : "left" }}>{c === null || c === undefined || c === "" ? "—" : typeof c === "number" ? (Number.isInteger(c) ? fmtNum(c) : String(c).replace(".", ",")) : c}</td>)}</tr>)}</tbody>
+                  <thead><tr>{expand.head.map((h, i) => <th key={h} style={{ ...s.th, textAlign: i >= (expand.leftCols || 1) ? "right" : "left" }}>{h}</th>)}</tr></thead>
+                  <tbody>{expand.rows.map((r, ri) => <tr key={ri} style={expand.rowStyle ? expand.rowStyle(r) : undefined}>{r.map((c, i) => <td key={i} style={{ ...s.td, textAlign: i >= (expand.leftCols || 1) ? "right" : "left" }}>{c === null || c === undefined || c === "" ? "—" : typeof c === "number" ? (Number.isInteger(c) ? fmtNum(c) : String(c).replace(".", ",")) : c}</td>)}</tr>)}</tbody>
                 </table>
               </div>
             )}
@@ -447,6 +447,49 @@ const ConcreteAnalyticsPage = () => {
     </div>
   );
 
+  // ---------- загрузка по дням (график 9)
+  const load = data ? data.load : null;
+  const dowName = (iso) => WEEKDAYS_FULL[(new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7];
+  const capital = (t) => t.replace(/^./, (c) => c.toUpperCase());
+  const loadPct = (v) => (load && load.threshold ? Math.round((100 * v) / load.threshold) : null);
+  const loadActive = load ? load.days.filter((d) => d.volume > 0) : [];
+  const loadChart = (h, labels) => (
+    <div role="img" aria-label={`Загрузка по дням: ${fmtNum(load.activeDays)} дней с отгрузкой, средний день ${fmtNum(load.average)} м³${load.threshold ? `, порог перегруза ${fmtNum(load.threshold)} м³, дней выше порога ${fmtNum(load.overDays)}` : ""}${load.record ? `, рекорд ${fmtNum(load.record.volume)} м³ ${fmtDate(load.record.date)}` : ""}. Значения по дням — в таблице развёрнутого вида.`}>
+      <ResponsiveContainer width="100%" height={h}>
+        <BarChart data={load.days} margin={{ top: 22, right: 8, left: 0, bottom: 0 }} barCategoryGap={load.days.length > 120 ? 0 : "12%"}>
+          <CartesianGrid stroke={C.grid} vertical={false} />
+          <XAxis dataKey="date" tickFormatter={(d) => fmtDate(d).slice(0, 5)} tick={axis} minTickGap={labels ? 18 : 36} />
+          <YAxis tick={axis} tickFormatter={fmtNum} width={52} />
+          <Tooltip content={<Tip render={{
+            title: (l) => `${fmtDate(l)}, ${dowName(l)}`,
+            rows: (p) => { const d = p[0].payload; return (<><Row color={load.threshold && d.volume > load.threshold ? C.red : C.concrete} name="Объём" value={`${fmtNum(d.volume)} м³`} /><Row name="Заявок" value={fmtNum(d.requests)} />{load.threshold ? <Row name="От порога" value={`${loadPct(d.volume)}%${d.volume > load.threshold ? " — перегруз" : ""}`} /> : null}</>); },
+          }} />} />
+          <Bar dataKey="volume" isAnimationActive={false}>
+            {load.days.map((d) => <Cell key={d.date} fill={load.threshold && d.volume > load.threshold ? C.red : C.concrete} />)}
+          </Bar>
+          {load.threshold ? <ReferenceLine y={load.threshold} stroke={C.red} strokeDasharray="6 4" strokeWidth={1.5} label={{ value: `Порог перегруза: ${fmtNum(load.threshold)} м³`, position: "insideTopLeft", fill: C.red, fontSize: 11 }} /> : null}
+          {load.record ? <ReferenceLine y={load.record.volume} stroke={C.dark} strokeDasharray="2 4" strokeWidth={1.2} label={{ value: `Рекорд: ${fmtNum(load.record.volume)} м³ (${fmtDate(load.record.date).slice(0, 5)})`, position: "insideBottomRight", fill: C.dark, fontSize: 11 }} /> : null}
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+  const loadKpis = () => (
+    <div style={{ display: "flex", gap: 10, flexWrap: "wrap", margin: "4px 0 10px" }}>
+      {[
+        [load.threshold ? `${fmtNum(load.overDays)} ${load.overDays === 1 ? "день" : [2, 3, 4].includes(load.overDays % 10) && ![12, 13, 14].includes(load.overDays % 100) ? "дня" : "дней"}` : "—", "выше порога", load.overDays > 0],
+        [load.threshold ? `${fmtNum(load.threshold)} м³` : "—", "порог перегруза (90-й перцентиль)"],
+        [`${fmtNum(load.average)} м³`, "средний день отгрузки"],
+        [load.record ? `${fmtNum(load.record.volume)} м³` : "—", load.record ? `рекорд периода, ${fmtDate(load.record.date)}` : "рекорд периода"],
+      ].map(([value, label, hot]) => (
+        <div key={label} style={{ background: "#f1f3f7", borderRadius: 10, padding: "8px 14px", fontSize: 12, color: C.muted }}>
+          <b style={{ display: "block", fontSize: 20, color: hot ? C.red : C.dark }}>{value}</b>{label}
+        </div>
+      ))}
+    </div>
+  );
+
+  const openOverdue = data ? data.open.items.filter((r) => r.overdueDays > 0).length : 0;
+
   const ratingList = (items) => items.map((o, i) => (
     <div key={o.name} role="button" tabIndex={0} aria-pressed={filters.objects.includes(o.name)} onClick={() => set({ objects: toggle(filters.objects, o.name) })}
       onKeyDown={onActivate(() => set({ objects: toggle(filters.objects, o.name) }))}
@@ -690,7 +733,20 @@ const ConcreteAnalyticsPage = () => {
               >
                 {planFactChart(250, false)}
               </Card>
-              <Card title="Ожидают исполнения" hint={`Заявки без факта и без отметки об исполнении; период не применяется. Всего: ${data.open.total}`}>
+              <Card
+                title="Ожидают исполнения"
+                hint={`Заявки без факта и без отметки об исполнении; период не применяется. Всего: ${data.open.total}`}
+                expand={{
+                  file: "ozhidayut_ispolneniya",
+                  hint: `Всего ${fmtNum(data.open.total)}, из них просрочено по плановой дате: ${fmtNum(openOverdue)}${data.open.items.length < data.open.total ? `. Показаны первые ${fmtNum(data.open.items.length)}` : ""}`,
+                  render: () => <div style={{ fontSize: 14, marginTop: 4 }}>{openOverdue ? <b style={{ color: C.red }}>Просрочено: {fmtNum(openOverdue)}</b> : "Просроченных нет"}</div>,
+                  head: ["№ строки в Таблице", "Объект", "Материал", "Марка", "Позиция", "План, м³", "Плановая дата", "Статус", "Подана", "Кто подал"],
+                  leftCols: 5,
+                  rows: data.open.items.map((r) => [r.sheetRow ? String(r.sheetRow) : null, r.name, r.material, r.grade, r.position, r.plan, r.planned ? fmtDate(r.planned) : null, r.overdueDays ? `Просрочена на ${r.overdueDays} дн.` : "В срок", r.submitted ? fmtDate(r.submitted) : null, r.responsible]),
+                  rowStyle: (r) => (String(r[7]).startsWith("Просрочена") ? { color: C.red } : undefined),
+                  charts: [],
+                }}
+              >
                 {data.open.rows.length === 0 ? <div style={s.muted}>Нет ожидающих заявок</div> : (
                   <table style={s.table}>
                     <thead><tr><th style={s.th}>Объект</th><th style={{ ...s.th, textAlign: "right" }}>Заявок</th><th style={{ ...s.th, textAlign: "right" }}>План, м³</th></tr></thead>
@@ -786,6 +842,26 @@ const ConcreteAnalyticsPage = () => {
                 }}
               >
                 {weekdaysBlock(300, true)}
+              </Card>
+            </div>
+            <div style={{ marginBottom: 16 }}>
+              <Card
+                title="9 · Загрузка по дням"
+                hint={`Объём по дням за выбранный период (${metricName}, с учётом фильтров). Красным — дни выше порога перегруза: 90-й перцентиль дней с отгрузкой за период. Сводные записи за месяц не входят`}
+                legend={<><LegendDot color={C.concrete}>День в норме</LegendDot><LegendDot color={C.red}>Выше порога</LegendDot></>}
+                expand={{
+                  file: "zagruzka_po_dnyam",
+                  hint: load.threshold ? `Дней с отгрузкой: ${fmtNum(load.activeDays)}; порог перегруза ${fmtNum(load.threshold)} м³ (90-й перцентиль), дней выше порога: ${fmtNum(load.overDays)}` : "Дней с отгрузкой меньше 10 — порог перегруза не считается",
+                  render: () => <>{loadKpis()}{loadChart(420, true)}</>,
+                  head: ["Дата", "День недели", "Объём, м³", "Заявок", "От порога, %", "Статус"],
+                  leftCols: 2,
+                  rowStyle: (r) => (r[5] === "Перегруз" ? { color: C.red } : undefined),
+                  rows: loadActive.map((d) => [fmtDate(d.date), capital(dowName(d.date)), d.volume, d.requests, loadPct(d.volume), load.threshold ? (d.volume > load.threshold ? "Перегруз" : "В норме") : null]),
+                  charts: [{ title: "Загрузка по дням", kind: "column", from: 0, to: Math.max(0, loadActive.length - 1), series: [{ col: 2, color: "2F6FB0" }] }],
+                }}
+              >
+                {loadKpis()}
+                {loadChart(260, false)}
               </Card>
             </div>
             </>

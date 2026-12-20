@@ -31,6 +31,15 @@ const dashboard = {
     { name: "Депо", concrete: 1, mortar: 0, total: 1, requests: 1, share: 0.001, ageHours: 0 },
   ],
   submitHours: Array.from({ length: 24 }, (_, hour) => ({ hour, requests: hour === 9 ? 40 : hour === 14 ? 25 : 0 })),
+  load: {
+    days: [
+      { date: "2026-07-20", volume: 300, requests: 5 },
+      { date: "2026-07-21", volume: 1242.5, requests: 11 },
+      { date: "2026-07-22", volume: 0, requests: 0 },
+      { date: "2026-07-23", volume: 450, requests: 6 },
+    ],
+    threshold: 600, average: 664, record: { date: "2026-07-21", volume: 1242.5 }, overDays: 1, activeDays: 3,
+  },
   shipWeekdays: [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, volume: day === 3 ? 900 : 100, requests: 10 })),
   weekdayCompare: [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, submitted: day === 2 ? 50 : day === 7 ? 5 : 20, planned: 30, shipped: day === 4 ? 70 : 10 })),
   submitWeekdays: [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, requests: day === 2 ? 50 : day === 7 ? 5 : 20 })),
@@ -45,7 +54,14 @@ const dashboard = {
     monthly: [{ month: "2026-01", hours: 78, requests: 5 }, { month: "2026-02", hours: 3, requests: 8 }],
     distribution: [{ bucket: 0, requests: 90 }, { bucket: 24, requests: 7 }, { bucket: 48, requests: 2 }, { bucket: 72, requests: 1 }, { bucket: 96, requests: 0 }, { bucket: 999, requests: 0 }],
   },
-  open: { total: 1, rows: [{ name: "Склад", requests: 1, plan: 3 }] },
+  open: {
+    total: 2,
+    rows: [{ name: "Склад", requests: 2, plan: 8 }],
+    items: [
+      { sheetRow: 12680, name: "Склад", material: "Бетон", grade: "В 25", position: "Плита", plan: 5, planned: "2026-12-15", submitted: "2026-12-14", responsible: "Иванов И.", overdueDays: 5 },
+      { sheetRow: 12690, name: "Склад", material: "Раствор", grade: "М 100", position: null, plan: 3, planned: "2026-12-21", submitted: "2026-12-19", responsible: "Петров П.", overdueDays: 0 },
+    ],
+  },
 };
 
 beforeEach(() => {
@@ -208,7 +224,7 @@ test("плитки «Рекорд за день»: объём, дата и чи�
   renderPage();
   await screen.findByText("Дороги");
   expect(screen.getByText("Рекорд за день, бетон")).toBeInTheDocument();
-  expect(screen.getByText("1 243 м³")).toBeInTheDocument();
+  expect(screen.getAllByText("1 243 м³")).toHaveLength(2);                // плитка рекорда и сводка графика 9
   expect(screen.getByText("21.07.2026 · 11 заявок")).toBeInTheDocument();
   expect(screen.getByText("Рекорд за день, раствор")).toBeInTheDocument();
   expect(screen.getByText("нет данных")).toBeInTheDocument();
@@ -242,4 +258,31 @@ test("график 8: переключатель «по цветам» груп�
   expect(screen.getByRole("img", { name: /Подача заявки: всего 155/ })).toBeInTheDocument();
   fireEvent.click(byDay);
   expect(screen.queryByText("Яркий столбик — пик")).toBeNull();
+});
+
+test("«Ожидают исполнения»: в развёрнутом виде список заявок, просроченные выделены и посчитаны", async () => {
+  renderPage();
+  await screen.findByText("Дороги");
+  fireEvent.click(screen.getByLabelText("Развернуть: Ожидают исполнения"));
+  const dialog = screen.getByRole("dialog");
+  expect(within(dialog).getAllByRole("row")).toHaveLength(3);            // шапка + 2 заявки
+  expect(dialog).toHaveTextContent("Просрочено: 1");
+  expect(dialog).toHaveTextContent("Просрочена на 5 дн.");
+  expect(dialog).toHaveTextContent("В срок");
+  expect(dialog).toHaveTextContent("12680");                              // номер строки без разделителя тысяч
+  expect(dialog).toHaveTextContent("Иванов И.");
+});
+
+test("график 9: загрузка по дням — сводка, описание и таблица с перегрузом в развёрнутом виде", async () => {
+  renderPage();
+  await screen.findByText("Дороги");
+  expect(screen.getByText("9 · Загрузка по дням")).toBeInTheDocument();
+  expect(screen.getByText("порог перегруза (90-й перцентиль)")).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: /Загрузка по дням: 3 дней с отгрузкой, средний день 664 м³, порог перегруза 600 м³, дней выше порога 1, рекорд 1\s?243 м³ 21\.07\.2026/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByLabelText("Развернуть: 9 · Загрузка по дням"));
+  const dialog = screen.getByRole("dialog");
+  expect(within(dialog).getAllByRole("row")).toHaveLength(4);            // шапка + 3 дня с отгрузкой (нулевой пропущен)
+  expect(dialog).toHaveTextContent("Вторник");
+  expect(dialog).toHaveTextContent("Перегруз");
+  expect(dialog).toHaveTextContent("207");                                // 1242,5 / 600
 });
