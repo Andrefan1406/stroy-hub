@@ -373,6 +373,26 @@ CREATE TABLE IF NOT EXISTS planradar_assignments (
   PRIMARY KEY (email, project_id)
 );
 
+-- Роли доступа, которые задаёт главный админ (/admin/access-roles): роль — название,
+-- список людей (email, нижний регистр) и список прав (permission — ключ из server/accessRoles.js).
+-- Человек может состоять в нескольких ролях, права складываются. ПОСТОЯННЫЕ таблицы
+-- (решения администратора), при синке и рестарте не пересоздаются.
+CREATE TABLE IF NOT EXISTS access_roles (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS access_role_members (
+  role_id INTEGER NOT NULL,
+  email   TEXT NOT NULL,
+  PRIMARY KEY (role_id, email)
+);
+CREATE TABLE IF NOT EXISTS access_role_permissions (
+  role_id    INTEGER NOT NULL,
+  permission TEXT NOT NULL,
+  PRIMARY KEY (role_id, permission)
+);
+
 -- app_settings — переключатели администратора (key/value). Сейчас там
 -- 'planradar_block_enabled': включена ли блокировка заявок из-за PlanRadar.
 -- ПОСТОЯННОЕ хранилище, не пересоздаётся при синке.

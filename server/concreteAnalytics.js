@@ -15,6 +15,7 @@ const express = require('express');
 const { getReadDb } = require('./db');
 const { requireAdmin } = require('./adminAuth');
 const { checkConcreteData } = require('./concreteDataCheck');
+const { requirePermission } = require('./accessRoles');
 
 const TIMEZONE = 'Asia/Almaty';
 const UNLINKED_OBJECT = 'Общий за месяц';
@@ -375,7 +376,8 @@ function getDashboard(db, rawFilters, today = todayInAlmaty()) {
 }
 
 const router = express.Router();
-router.use(requireAdmin);
+// Дашборд открыт главному админу и ролям с правом concrete_analytics (настраивается в /admin/access-roles)
+router.use(requirePermission('concrete_analytics'));
 
 router.get('/options', (req, res) => {
   try {
@@ -387,7 +389,8 @@ router.get('/options', (req, res) => {
 });
 
 // Подозрительные записи в данных (опечатки в датах и объёмах) с номерами строк Google Таблицы
-router.get('/data-check', (req, res) => {
+// Только главный админ: показывает номера строк Таблицы, которые нужно править
+router.get('/data-check', requireAdmin, (req, res) => {
   try {
     res.json(checkConcreteData(getReadDb()));
   } catch (err) {

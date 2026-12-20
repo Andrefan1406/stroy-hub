@@ -1,9 +1,11 @@
 import React from "react";
 import { render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import ConcreteAnalyticsPage from "./ConcreteAnalyticsPage";
+import { fetchMyPermissions } from "../utils/accessApi";
 import { fetchAnalytics, fetchAnalyticsObjects, fetchAnalyticsOptions } from "./concreteAnalyticsApi";
 
 jest.mock("./concreteAnalyticsApi");
+jest.mock("../utils/accessApi");
 // В jest этого проекта react-router-dom не резолвится (ESM), странице нужен только useNavigate.
 jest.mock("react-router-dom", () => ({ useNavigate: () => jest.fn() }), { virtual: true });
 
@@ -73,6 +75,7 @@ const dashboard = {
 };
 
 beforeEach(() => {
+  fetchMyPermissions.mockResolvedValue({ admin: true, permissions: ["concrete_analytics"] });
   fetchAnalyticsOptions.mockResolvedValue({
     objects: [{ name: "Лицей", requests: 6 }, { name: "Школа", requests: 8 }],
     categories: [{ key: "жилые дома", label: "Жилые дома" }],

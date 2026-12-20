@@ -9,6 +9,7 @@ import {
   Bar, CartesianGrid, Cell, ComposedChart, LabelList, Line, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, BarChart,
 } from "recharts";
 import { downloadExcel } from "./concreteAnalyticsExcel";
+import { fetchMyPermissions } from "../utils/accessApi";
 import { fetchAnalytics, fetchAnalyticsObjects, fetchAnalyticsOptions } from "./concreteAnalyticsApi";
 import {
   AGE_BUCKET_LABELS, ageCap, buildDynamics, buildPlanFact, buildYearCompare, fmtDate, fmtHours, fmtK, fmtMonth, fmtMonthFull, fmtNum, fmtRequests, presetRange, toggle,
@@ -213,6 +214,13 @@ const makeAgeBar = (cap) => function AgeBar({ x, y, width, height, payload }) {
 
 const ConcreteAnalyticsPage = () => {
   const navigate = useNavigate();
+  // «Назад»: админ возвращается в админский кабинет, сотрудник с ролью — в свой (/account)
+  const [isSiteAdmin, setIsSiteAdmin] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetchMyPermissions().then((p) => alive && setIsSiteAdmin(Boolean(p.admin))).catch(() => {});
+    return () => { alive = false; };
+  }, []);
   const [options, setOptions] = useState(null);
   const [filters, setFilters] = useState(INITIAL);
   const [wdGroup, setWdGroup] = useState("day"); // график 8: «day» — по дням недели, «kind» — по цветам (все подачи, потом плановые, потом отгрузки)
@@ -607,7 +615,7 @@ const ConcreteAnalyticsPage = () => {
       <style>{PAGE_CSS}</style>
       <div style={s.top}>
         <div>
-          <button type="button" onClick={() => navigate("/admin")} style={s.back}>← Назад</button>
+          <button type="button" onClick={() => navigate(isSiteAdmin ? "/admin" : "/account")} style={s.back}>← Назад</button>
           <h1 style={s.title} className="ca-title">Аналитика по бетону и раствору</h1>
           <div style={s.sub}>Данные с {fmtDate(options?.dataStart)} · отменённые заявки не учитываются</div>
         </div>

@@ -2,15 +2,24 @@
 // что относится к самому пользователю, а не к главной странице: статусы его
 // заявок на бурение и резку (и входящие, если он назначен ответственным).
 // У админа логин ведёт в /admin — там та же карточка (см. AdminDashboardPage).
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import useDrillingCounter from "./drilling/useDrillingCounter";
 import useRequestCards from "./useRequestCards";
+import { fetchMyPermissions } from "../utils/accessApi";
 
 const AccountPage = () => {
   const navigate = useNavigate();
   const drillingCount = useDrillingCounter();
   const cards = useRequestCards();
+  // Карточки разделов, открытых по ролям (их задаёт главный админ); если права проверить не удалось — не показываем
+  const [perms, setPerms] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    fetchMyPermissions().then((p) => alive && setPerms(p.permissions)).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const hasAnalytics = perms.includes("concrete_analytics");
 
   return (
     <div style={s.page}>
@@ -19,7 +28,7 @@ const AccountPage = () => {
         <h1 style={s.title}>Личный кабинет</h1>
       </div>
       {cards.loading && <div style={s.muted}>Загрузка…</div>}
-      {!cards.loading && !cards.mine && !cards.drilling && <div style={s.muted}>Пусто</div>}
+      {!cards.loading && !cards.mine && !cards.drilling && !hasAnalytics && <div style={s.muted}>Пусто</div>}
       <div style={s.grid}>
         {!cards.loading && cards.mine && <button onClick={() => navigate("/my-requests")} style={s.card}>
           <div style={s.cardTitle}>Мои заявки</div>
@@ -35,6 +44,10 @@ const AccountPage = () => {
         {!cards.loading && cards.drilling && <button onClick={() => navigate("/drilling-registry")} style={s.card}>
           <div style={s.cardTitle}>Реестр заявок на бурение и резку</div>
           <div style={s.cardDescription}>Таблица заявок с содержимым и количествами, фильтры, выгрузка в Excel</div>
+        </button>}
+        {hasAnalytics && <button onClick={() => navigate("/admin/concrete-analytics")} style={s.card}>
+          <div style={s.cardTitle}>Аналитика по бетону и раствору</div>
+          <div style={s.cardDescription}>Дашборд: объёмы, объекты, план и факт, загрузка по дням, возраст заявок</div>
         </button>}
       </div>
     </div>
