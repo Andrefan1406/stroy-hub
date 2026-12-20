@@ -40,6 +40,14 @@ const dashboard = {
     ],
     threshold: 600, average: 664, record: { date: "2026-07-21", volume: 1242.5 }, overDays: 1, activeDays: 3,
   },
+  near: {
+    threshold: 600,
+    days: [
+      { date: "2026-12-20", requests: 3, objects: 2, planned: 810, typical: 400, percent: 203, over: true },
+      { date: "2026-12-21", requests: 1, objects: 1, planned: 50, typical: 100, percent: 50, over: false },
+      ...["2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25", "2026-12-26", "2026-12-27"].map((date) => ({ date, requests: 0, objects: 0, planned: 0, typical: 90, percent: null, over: false })),
+    ],
+  },
   shipWeekdays: [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, volume: day === 3 ? 900 : 100, requests: 10 })),
   weekdayCompare: [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, submitted: day === 2 ? 50 : day === 7 ? 5 : 20, planned: 30, shipped: day === 4 ? 70 : 10 })),
   submitWeekdays: [1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, requests: day === 2 ? 50 : day === 7 ? 5 : 20 })),
@@ -285,4 +293,16 @@ test("график 9: загрузка по дням — сводка, опис�
   expect(dialog).toHaveTextContent("Вторник");
   expect(dialog).toHaveTextContent("Перегруз");
   expect(dialog).toHaveTextContent("207");                                // 1242,5 / 600
+});
+
+test("график 10: ближайшие дни — перегруз, в норме и «заявок ещё нет»", async () => {
+  renderPage();
+  await screen.findByText("Дороги");
+  expect(screen.getByText("10 · Ближайшие дни: что уже заявлено")).toBeInTheDocument();
+  expect(screen.getByText("Вс, 20.12")).toBeInTheDocument();
+  expect(screen.getByText("Перегруз")).toBeInTheDocument();
+  expect(screen.getByText("В норме")).toBeInTheDocument();
+  expect(screen.getAllByText("заявок ещё нет")).toHaveLength(6);
+  expect(screen.getByText("203%")).toBeInTheDocument();
+  expect(screen.getByText(/600 м³ — 90-й перцентиль за последние 365 дней/)).toBeInTheDocument();
 });

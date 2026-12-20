@@ -212,3 +212,29 @@ test('загрузка по дням: дни подряд с нулями, по�
   const few = getDashboard(db, { objects: ['Рекорд'] }, '2026-12-18');
   assert.equal(few.load.threshold, null);                              // меньше 10 дней — порога нет
 });
+
+test('ближайшие дни: заявлено по плановой дате, типичный день по 8 прошлым одноимённым, перегруз выше порога', () => {
+  const insN = db.prepare(`INSERT INTO concrete_orders (object_name, material, volume_planned_m3, volume_actual_m3, planned_delivery_date, shipment_date, execution_note, submitted_at)
+    VALUES (?, 'Бетон', ?, ?, ?, ?, ?, '2028-05-02 10:00:00')`);
+  // история: 60 дней подряд по 100 м³ (до 2028-05-02), «сегодня» — 2028-05-03; порог и типичный день = 100
+  for (let i = 0; i < 60; i += 1) { const d = new Date(Date.UTC(2028, 4, 2) - i * 86400000).toISOString().slice(0, 10); insN.run('Ближайшие', 0, 100, d, d, 'Исполнено'); }
+  insN.run('Ближайшие', 900, null, '2028-05-03', null, null);          // сегодня: две заявки, 2 объекта
+  insN.run('Ближайшие 2', 300, null, '2028-05-03', null, '');
+  insN.run('Ближайшие', 50, null, '2028-05-04', null, null);           // завтра
+  insN.run('Ближайшие', 999, null, '2028-05-05', null, 'Отменено');    // отменена — не считается
+  insN.run('Ближайшие', 70, null, '2028-05-20', null, null);           // дальше 8 дней — не входит
+  const d = getDashboard(db, { objects: ['Ближайшие', 'Ближайшие 2'] }, '2028-05-03');
+  assert.equal(d.near.days.length, 8);
+  assert.equal(d.near.days[0].date, '2028-05-03');
+  assert.equal(d.near.days[7].date, '2028-05-10');
+  assert.deepEqual([d.near.days[0].requests, d.near.days[0].objects, d.near.days[0].planned], [2, 2, 1200]);
+  assert.equal(d.near.days[1].planned, 50);
+  assert.equal(d.near.days[2].requests, 0);
+  assert.equal(d.near.threshold, 100);
+  assert.equal(d.near.days[0].typical, 100);                            // медиана 8 прошлых одноимённых дней
+  assert.equal(d.near.days[0].percent, 1200);
+  assert.equal(d.near.days[0].over, true);                              // 1200 > 100
+  assert.equal(d.near.days[1].over, false);                             // 50 < 100
+  assert.equal(d.near.days[1].percent, 50);
+  assert.equal(d.near.days[2].percent, null);                           // заявок нет — процента нет
+});

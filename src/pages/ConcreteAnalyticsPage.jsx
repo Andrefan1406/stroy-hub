@@ -488,6 +488,40 @@ const ConcreteAnalyticsPage = () => {
     </div>
   );
 
+  // ---------- ближайшие дни (график 10)
+  const near = data ? data.near : null;
+  const nearScale = near ? Math.max(1, ...near.days.map((d) => Math.max(d.planned, d.typical || 0)), (near.threshold || 0) * 1.25) : 1;
+  const nearStatus = (d) => (!d.requests ? "Заявок ещё нет" : d.over ? "Перегруз" : "В норме");
+  const nearTable = () => (
+    <div style={{ overflowX: "auto" }}>
+      <table style={s.table}>
+        <thead><tr>
+          <th style={s.th}>День</th><th style={{ ...s.th, textAlign: "right" }}>Заявок · объектов</th><th style={{ ...s.th, textAlign: "right" }}>Заявлено</th>
+          <th style={s.th}>Заявлено · типичный день · порог</th><th style={{ ...s.th, textAlign: "right" }}>Типичный день</th><th style={{ ...s.th, textAlign: "right" }}>От типичного</th><th style={s.th}>Статус</th>
+        </tr></thead>
+        <tbody>
+          {near.days.map((d) => (
+            <tr key={d.date} style={d.requests ? undefined : { color: "#8a94a6" }}>
+              <td style={s.td}><b>{`${WEEKDAYS[(new Date(`${d.date}T00:00:00Z`).getUTCDay() + 6) % 7]}, ${fmtDate(d.date).slice(0, 5)}`}</b></td>
+              <td style={{ ...s.td, textAlign: "right", whiteSpace: "nowrap" }}>{d.requests ? `${fmtNum(d.requests)} · ${fmtNum(d.objects)}` : "—"}</td>
+              <td style={{ ...s.td, textAlign: "right", whiteSpace: "nowrap" }}>{d.requests ? <b>{fmtNum(d.planned)} м³</b> : "заявок ещё нет"}</td>
+              <td style={s.td}>
+                <div style={{ position: "relative", height: 14, background: "#eef0f4", borderRadius: 7, width: 240 }} aria-hidden="true">
+                  {d.typical ? <i style={{ position: "absolute", left: 0, top: 0, height: 14, borderRadius: 7, background: "#cfd6e2", width: `${Math.min(100, (100 * d.typical) / nearScale)}%` }} /> : null}
+                  {d.requests ? <i style={{ position: "absolute", left: 0, top: 3, height: 8, borderRadius: 4, background: d.over ? C.red : C.concrete, width: `${Math.min(100, (100 * d.planned) / nearScale)}%` }} /> : null}
+                  {near.threshold ? <u style={{ position: "absolute", top: -3, height: 20, left: `${Math.min(100, (100 * near.threshold) / nearScale)}%`, borderLeft: `2px dashed ${C.red}`, textDecoration: "none" }} /> : null}
+                </div>
+              </td>
+              <td style={{ ...s.td, textAlign: "right", whiteSpace: "nowrap" }}>{d.typical === null ? "—" : `${fmtNum(d.typical)} м³`}</td>
+              <td style={{ ...s.td, textAlign: "right" }}>{d.percent === null ? "—" : `${fmtNum(d.percent)}%`}</td>
+              <td style={s.td}>{d.requests ? <span style={{ fontSize: 12, padding: "3px 9px", borderRadius: 10, fontWeight: 600, background: d.over ? "#fbe3df" : "#dff3ea", color: d.over ? C.red : "#16794f" }}>{nearStatus(d)}</span> : null}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+
   const openOverdue = data ? data.open.items.filter((r) => r.overdueDays > 0).length : 0;
 
   const ratingList = (items) => items.map((o, i) => (
@@ -862,6 +896,25 @@ const ConcreteAnalyticsPage = () => {
               >
                 {loadKpis()}
                 {loadChart(260, false)}
+              </Card>
+            </div>
+            <div style={{ marginBottom: 16 }}>
+              <Card
+                title="10 · Ближайшие дни: что уже заявлено"
+                hint={`Плановый объём по поданным заявкам на сегодня и 7 следующих дней против типичного дня недели (медиана ${8} последних одноимённых дней) и порога перегруза${near.threshold ? ` (${fmtNum(near.threshold)} м³ — 90-й перцентиль за последние 365 дней)` : ""}. Период не применяется, фильтры действуют`}
+                expand={{
+                  file: "blizhayshie_dni",
+                  hint: "Заявки подают за 0–2 дня до отгрузки, поэтому дальше 2–3 дней заявок пока мало: это «ещё не заявлено», а не «нагрузки нет»",
+                  render: () => nearTable(),
+                  showTable: false,
+                  head: ["День", "Заявок", "Объектов", "Заявлено, м³", "Типичный день, м³", "От типичного, %", "Статус"],
+                  leftCols: 1,
+                  rows: near.days.map((d) => [`${capital(dowName(d.date))}, ${fmtDate(d.date)}`, d.requests, d.objects, d.planned, d.typical, d.percent, nearStatus(d)]),
+                  charts: [],
+                }}
+              >
+                {nearTable()}
+                <div style={{ fontSize: 12, color: C.muted, marginTop: 10 }}>Серая полоса — типичный день, синяя или красная — заявлено, пунктир — порог перегруза. Заявки подают за 0–2 дня, поэтому дальше 2–3 дней заявок пока мало: это «ещё не заявлено», а не «нагрузки нет».</div>
               </Card>
             </div>
             </>

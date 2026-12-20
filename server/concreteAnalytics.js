@@ -140,6 +140,11 @@ function buildLoad(rows) {
   };
 }
 
+const addDays = (iso, n) => new Date(new Date(`${iso}T00:00:00Z`).getTime() + n * 86400000).toISOString().slice(0, 10);
+const median = (xs) => { const a = [...xs].sort((x, y) => x - y); const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+const NEAR_DAYS = 8;           // сегодня и 7 следующих
+const TYPICAL_WEEKS = 8;       // «типичный день» — медиана стольких последних одноимённых дней недели
+
 function getDashboard(db, rawFilters, today = todayInAlmaty()) {
   const f = normalizeFilters(rawFilters);
   const col = f.metric === 'plan' ? 'volume_planned_m3' : 'volume_actual_m3';
@@ -284,6 +289,40 @@ function getDashboard(db, rawFilters, today = todayInAlmaty()) {
   `, ld.params);
   const load = buildLoad(loadRows);
 
+  // --- ближайшие дни: сколько уже заявлено на сегодня и 7 следующих дней против типичного дня недели и порога
+  // (период не применяется; порог — 90-й перцентиль дней с отгрузкой за последние 365 дней при тех же фильтрах)
+  const histFrom = addDays(today, -365);
+  const real = ['object_name IS NOT NULL', `object_name <> '${UNLINKED_OBJECT}'`, "object_name NOT LIKE 'Разница%'"];
+  const hist = buildWhere(db, f, { skipPeriod: true, extra: [...real, `${DATE_EXPR} >= '${histFrom}'`, `${DATE_EXPR} < '${today}'`, `LENGTH(${DATE_EXPR}) >= 10`] });
+  const histRows = all(`
+    SELECT substr(${DATE_EXPR}, 1, 10) AS date, ROUND(SUM(COALESCE(volume_actual_m3, 0)), 1) AS volume, COUNT(*) AS requests
+    FROM concrete_orders WHERE ${hist.sql} GROUP BY date ORDER BY date
+  `, hist.params);
+  const histMap = new Map(histRows.map((r) => [r.date, r.volume]));
+  const nearThreshold = buildLoad(histRows).threshold;
+  const nearWhere = buildWhere(db, f, { skipPeriod: true, extra: [...real, `planned_delivery_date >= '${today}'`, `planned_delivery_date <= '${addDays(today, NEAR_DAYS - 1)}'`] });
+  const nearPlanned = new Map(all(`
+    SELECT planned_delivery_date AS date, COUNT(*) AS requests, COUNT(DISTINCT object_name) AS objects, ROUND(SUM(COALESCE(volume_planned_m3, 0)), 1) AS planned
+    FROM concrete_orders WHERE ${nearWhere.sql} GROUP BY planned_delivery_date
+  `, nearWhere.params).map((r) => [r.date, r]));
+  const nearDays = Array.from({ length: NEAR_DAYS }, (_, i) => {
+    const date = addDays(today, i);
+    const samples = [];
+    for (let k = 1; samples.length < TYPICAL_WEEKS && k <= 60; k += 1) {
+      const d = addDays(date, -7 * k);
+      if (d < today && d >= histFrom) samples.push(histMap.get(d) || 0);
+    }
+    const typical = samples.length ? Math.round(median(samples)) : null;
+    const r = nearPlanned.get(date);
+    const planned = r ? r.planned : 0;
+    return {
+      date, requests: r ? r.requests : 0, objects: r ? r.objects : 0, planned, typical,
+      percent: r && typical ? Math.round((100 * planned) / typical) : null,
+      over: Boolean(r && nearThreshold !== null && planned > nearThreshold),
+    };
+  });
+  const near = { days: nearDays, threshold: nearThreshold };
+
   // --- ожидающие исполнения (без периода: это «сейчас»)
   const op = buildWhere(db, f, { skipPeriod: true, extra: [OPEN] });
   const openTotal = all(`SELECT COUNT(*) AS n FROM concrete_orders WHERE ${op.sql}`, op.params)[0].n;
@@ -322,6 +361,7 @@ function getDashboard(db, rawFilters, today = todayInAlmaty()) {
     submitWeekdays,
     shipWeekdays,
     load,
+    near,
     weekdayCompare,
     age: {
       avgHours: ageTotal.avg,
