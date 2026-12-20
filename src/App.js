@@ -25,6 +25,8 @@ import SmartRequestPage from './SmartRequestPage';
 import LoginPage from './LoginPage';
 import PrivateRoute from './components/PrivateRoute';
 import AdminRoute from './components/AdminRoute';
+import PermissionRoute from './components/PermissionRoute';
+import AccessRolesAdminPage from "./pages/AccessRolesAdminPage";
 import FinancingRoute from './components/FinancingRoute';
 import PeopleGapsGuard from './components/PeopleGapsGuard';
 import GprReportGuard from './components/GprReportGuard';
@@ -58,6 +60,7 @@ import DrillingRequestsPage from "./pages/drilling/DrillingRequestsPage";
 import DrillingRequestDetailPage from "./pages/drilling/DrillingRequestDetailPage";
 import AccountPage from "./pages/AccountPage";
 import MyRequestsPage from "./pages/MyRequestsPage";
+import ConcreteAnalyticsPage from "./pages/ConcreteAnalyticsPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import DrillingRegistryPage from "./pages/drilling/DrillingRegistryPage";
 import DrillingGuidePage from "./pages/drilling/DrillingGuidePage";
@@ -425,6 +428,26 @@ const App = () => {
             <Protected>
               <AdminRoute extraEmails={PLANRADAR_REPORT_EMAILS}>
                 <PlanradarExportAdminPage />
+              </AdminRoute>
+            </Protected>
+          }
+        />
+        <Route
+          path="/admin/concrete-analytics"
+          element={
+            <Protected>
+              <PermissionRoute permission="concrete_analytics">
+                <ConcreteAnalyticsPage />
+              </PermissionRoute>
+            </Protected>
+          }
+        />
+        <Route
+          path="/admin/access-roles"
+          element={
+            <Protected>
+              <AdminRoute>
+                <AccessRolesAdminPage />
               </AdminRoute>
             </Protected>
           }

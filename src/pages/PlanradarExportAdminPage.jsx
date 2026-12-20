@@ -115,7 +115,7 @@ const PlanradarExportAdminPage = () => {
     <div style={s.page}>
       <div style={s.header}>
         {!restrictedHome(getAuth().currentUser?.email) && (
-          <button onClick={() => navigate("/admin")} style={s.back}>← Назад</button>
+          <button onClick={() => navigate(getAuth().currentUser?.email?.toLowerCase() === "admin@vkdev.kz" ? "/admin" : "/")} style={s.back}>← Назад</button>
         )}
         <h1 style={s.title}>Замечания PlanRadar</h1>
       </div>

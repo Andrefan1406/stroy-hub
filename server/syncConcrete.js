@@ -7,6 +7,7 @@
 const cron = require('node-cron');
 const Papa = require('papaparse');
 const { getWriteDb } = require('./db');
+const { checkConcreteData } = require('./concreteDataCheck');
 
 // Все заявки собраны в один лист (gid=0) той же книги — раньше синк читал
 // gid=949231644, теперь читаем сводный лист.
@@ -103,6 +104,27 @@ function findColumn(row, prefix) {
   return key === undefined ? undefined : row[key];
 }
 
+// Целевой признак «задержка»: 1 — отгрузка позже плановой даты, 0 — в плановую дату или раньше.
+// Только для исполненных заявок с обеими датами; иначе null (отменённые и открытые в выборку не входят).
+function computeDelay(r) {
+  if (String(r.execution_note || '').trim() !== 'Исполнено' || !r.shipment_date || !r.planned_delivery_date) return null;
+  return r.shipment_date > r.planned_delivery_date ? 1 : 0;
+}
+
+// Час подачи заявки (0–23) из «ГГГГ-ММ-ДД чч:мм:сс»; нет времени — null.
+function computeSubmittedHour(submittedAt) {
+  const m = /^\d{4}-\d{2}-\d{2}[ T](\d{2}):/.exec(submittedAt || '');
+  return m ? Number(m[1]) : null;
+}
+
+// День недели подачи: 1 — понедельник … 7 — воскресенье; нет даты — null.
+function computeSubmittedWeekday(submittedAt) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(submittedAt || '');
+  if (!m) return null;
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return Number.isNaN(d.getTime()) ? null : ((d.getUTCDay() + 6) % 7) + 1;
+}
+
 function normalizeRow(row) {
   const base = {
     shipment_date: normalizeDate(row['Дата отгрузки']),
@@ -138,7 +160,7 @@ function normalizeRow(row) {
     responsible_phone: row['Телефон'] || null,
     note: row['Примечание'] || null,
   };
-  return { ...base, request_key: buildRequestKey(base) };
+  return { ...base, delay: computeDelay(base), submitted_hour: computeSubmittedHour(base.submitted_at), submitted_weekday: computeSubmittedWeekday(base.submitted_at), request_key: buildRequestKey(base) };
 }
 
 function syncConcreteData(rows) {
@@ -148,12 +170,12 @@ function syncConcreteData(rows) {
       shipment_date, shipment_date_raw, category, material, object_name,
       block_position, grade_class, volume_planned_m3, volume_actual_m3, execution_note,
       planned_delivery_date, submitted_at, geo_approved, energy_approved, responsible_name, responsible_phone,
-      note, request_key
+      note, request_key, delay, submitted_hour, submitted_weekday, sheet_row
     ) VALUES (
       @shipment_date, @shipment_date_raw, @category, @material, @object_name,
       @block_position, @grade_class, @volume_planned_m3, @volume_actual_m3, @execution_note,
       @planned_delivery_date, @submitted_at, @geo_approved, @energy_approved, @responsible_name, @responsible_phone,
-      @note, @request_key
+      @note, @request_key, @delay, @submitted_hour, @submitted_weekday, @sheet_row
     )
   `);
   const upsertMeta = db.prepare(`
@@ -174,12 +196,28 @@ function syncConcreteData(rows) {
 
 async function runSyncOnce() {
   const rawRows = await fetchAndParseCsv();
+  // номер строки в Таблице: шапка — 1-я строка, данные с 2-й (пустые строки считаются, но не загружаются)
   const normalizedRows = rawRows
-    .filter((row) => Object.values(row).some((v) => v && String(v).trim()))
-    .map(normalizeRow);
+    .map((row, i) => ({ row, sheetRow: i + 2 }))
+    .filter(({ row }) => Object.values(row).some((v) => v && String(v).trim()))
+    .map(({ row, sheetRow }) => ({ ...normalizeRow(row), sheet_row: sheetRow }));
   const count = syncConcreteData(normalizedRows);
   console.log(`[concrete-sync] загружено ${count} строк`);
+  try {
+    logDataCheck(checkConcreteData(getWriteDb()));
+  } catch (err) {
+    console.error('[concrete-sync] проверка данных не выполнена:', err.message);
+  }
   return count;
+}
+
+function logDataCheck(report) {
+  if (!report.issues.length) { console.log('[concrete-sync] проверка данных: подозрительных записей нет'); return; }
+  console.warn(`[concrete-sync] проверка данных: подозрительных записей ${report.total}`);
+  for (const issue of report.issues) {
+    const rows = issue.rows.slice(0, 10).map((r) => r.sheetRow).join(', ');
+    console.warn(`  · ${issue.title}: ${issue.count}${rows ? `; строки Таблицы: ${rows}${issue.count > 10 ? '…' : ''}` : ''}`);
+  }
 }
 
 function startConcreteSync() {
@@ -189,4 +227,4 @@ function startConcreteSync() {
   }, { timezone: SYNC_TZ });
 }
 
-module.exports = { startConcreteSync, runSyncOnce, CSV_URL };
+module.exports = { startConcreteSync, runSyncOnce, computeDelay, computeSubmittedHour, computeSubmittedWeekday, CSV_URL };

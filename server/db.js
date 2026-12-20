@@ -373,6 +373,26 @@ CREATE TABLE IF NOT EXISTS planradar_assignments (
   PRIMARY KEY (email, project_id)
 );
 
+-- Роли доступа, которые задаёт главный админ (/admin/access-roles): роль — название,
+-- список людей (email, нижний регистр) и список прав (permission — ключ из server/accessRoles.js).
+-- Человек может состоять в нескольких ролях, права складываются. ПОСТОЯННЫЕ таблицы
+-- (решения администратора), при синке и рестарте не пересоздаются.
+CREATE TABLE IF NOT EXISTS access_roles (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  name       TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS access_role_members (
+  role_id INTEGER NOT NULL,
+  email   TEXT NOT NULL,
+  PRIMARY KEY (role_id, email)
+);
+CREATE TABLE IF NOT EXISTS access_role_permissions (
+  role_id    INTEGER NOT NULL,
+  permission TEXT NOT NULL,
+  PRIMARY KEY (role_id, permission)
+);
+
 -- app_settings — переключатели администратора (key/value). Сейчас там
 -- 'planradar_block_enabled': включена ли блокировка заявок из-за PlanRadar.
 -- ПОСТОЯННОЕ хранилище, не пересоздаётся при синке.
@@ -606,6 +626,27 @@ function migrateSchema(db) {
   }
   if (!columns.includes('note')) {
     db.exec('ALTER TABLE concrete_orders ADD COLUMN note TEXT');
+  }
+  // Целевой признак «задержка»: 1 — отгрузка позже плановой даты, 0 — в плановую дату или раньше,
+  // NULL — признак не определён (нет одной из дат, заявка не исполнена или отменена).
+  // Заполняется синком (syncConcrete.js); UPDATE ниже — для уже существующей базы до первого синка.
+  // Час подачи заявки (0–23) из submitted_at «ГГГГ-ММ-ДД чч:мм:сс»; заполняется синком, UPDATE — для уже существующей базы.
+  if (!columns.includes('submitted_hour')) {
+    db.exec('ALTER TABLE concrete_orders ADD COLUMN submitted_hour INTEGER');
+    db.exec("UPDATE concrete_orders SET submitted_hour = CAST(SUBSTR(submitted_at, 12, 2) AS INTEGER) WHERE LENGTH(submitted_at) >= 13");
+  }
+  // День недели подачи заявки: 1 — понедельник … 7 — воскресенье (ISO); из даты в submitted_at, заполняется синком.
+  if (!columns.includes('submitted_weekday')) {
+    db.exec('ALTER TABLE concrete_orders ADD COLUMN submitted_weekday INTEGER');
+    db.exec("UPDATE concrete_orders SET submitted_weekday = (CAST(strftime('%w', SUBSTR(submitted_at, 1, 10)) AS INTEGER) + 6) % 7 + 1 WHERE strftime('%w', SUBSTR(submitted_at, 1, 10)) IS NOT NULL");
+  }
+  // Номер строки в Google Таблице (шапка — 1-я строка); нужен проверке данных, чтобы подсказать, что править. Заполняется синком.
+  if (!columns.includes('sheet_row')) db.exec('ALTER TABLE concrete_orders ADD COLUMN sheet_row INTEGER');
+  if (!columns.includes('delay')) {
+    db.exec('ALTER TABLE concrete_orders ADD COLUMN delay INTEGER');
+    db.exec(`UPDATE concrete_orders SET delay = CASE WHEN TRIM(COALESCE(execution_note, '')) = 'Исполнено'
+      AND shipment_date IS NOT NULL AND planned_delivery_date IS NOT NULL
+      THEN (shipment_date > planned_delivery_date) END`);
   }
 
   // gpr_report_check_rules раньше блокировала по email без источника

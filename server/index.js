@@ -101,6 +101,9 @@ const drilling = require('./drilling/router');
 app.use('/api/drilling', drilling.router);
 app.use('/api/admin/drilling', drilling.adminRouter);
 app.use('/api/my-requests', require('./myRequests').router);
+app.use('/api/admin/access-roles', require('./accessRoles').adminRouter);
+app.use('/api/me', require('./accessRoles').meRouter);
+app.use('/api/admin/concrete-analytics', require('./concreteAnalytics').router);
 app.use('/api/lzk', lzkRouter);
 app.use('/api/admin/lzk-usage', lzkUsageAdminRouter);
 // Оба роутера смонтированы на одном префиксе — их пути не пересекаются
